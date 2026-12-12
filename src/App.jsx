@@ -298,7 +298,7 @@ export default function App() {
 
   // Kicker ızgara başlığıyla aynı yerde durur: ikisi de "bu liste ne" sorusuna
   // cevap verir, ayrı yerlerde tanımlanırsa birbirinden habersiz kalırlar.
-  const heroKicker = tab === 'trend' ? 'Bu hafta perdede' : 'Listenin zirvesinde'
+  const heroKicker = tab === 'trend' ? 'Bu haftanın trendi' : 'Listenin zirvesinde'
 
   // Vitrin ızgaradan öğe ÇIKARMAZ. Tek yapımlık spot ışığında çıkarıyorduk —
   // aynı poster iki yüz piksel arayla iki kez görününce hata gibi okunuyordu.
