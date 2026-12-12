@@ -81,7 +81,7 @@ describe('HeroSlider', () => {
   })
 
   // Kicker çağırandan gelir: aynı bileşen Diziler'de "Listenin zirvesinde",
-  // Trend'de "Bu hafta perdede", Bana Özel'de "Bana özel öneri" der. Bileşenin
+  // Trend'de "Bu haftanın trendi", Bana Özel'de "Bana özel öneri" der. Bileşenin
   // hangi listeyi taşıdığını bilmesi gerekmez.
   // Bana Özel: gerekçe ("Beğendiğin: …") başlığın üstünde eyebrow olarak değil,
   // en altta "Neden önerildi" etiketiyle durur — ad önce, açıklama sonra.
@@ -109,8 +109,8 @@ describe('HeroSlider', () => {
   })
 
   it('kicker metnini ve sıra sayacını çağırandan alır', () => {
-    sar(<HeroSlider items={uc} kicker="Bu hafta perdede" />)
-    expect(aktif().getByText(/Bu hafta perdede/)).toBeTruthy()
+    sar(<HeroSlider items={uc} kicker="Bu haftanın trendi" />)
+    expect(aktif().getByText(/Bu haftanın trendi/)).toBeTruthy()
     expect(aktif().getByText('1 / 3')).toBeTruthy()
   })
 
