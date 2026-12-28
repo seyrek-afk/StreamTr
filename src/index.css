@@ -102,6 +102,33 @@ ul { list-style: none; }
 [data-ff="phone"] .baslik { font-size: 27px; }
 [data-ff="phone"] .baslik-ana { font-size: 34px; margin-bottom: 14px; }
 
+/* ── Eski adresin "taşındık" şeridi ────────────────────────────────────────── */
+/* Akışta durur, kaydırınca gider. Güçlü renk almaz: sayfada tek renk alanı banttır. */
+.tasindik {
+  display: flex; align-items: flex-start; gap: 12px; flex: none;
+  padding: env(safe-area-inset-top) var(--kenar) 0;
+  background: var(--bg-elevated); color: var(--text); font-size: 15px; line-height: 22px;
+}
+/* 11 + 22 + 11 = 44: tek satırda düğmeyle aynı boy, cümle alta inince de aynı aralık. */
+.tasindik-metin { display: flex; flex-wrap: wrap; align-items: center; gap: 11px 8px; flex: 1; min-width: 0; padding-block: 11px; }
+.tasindik a {
+  display: inline-flex; align-items: center; min-height: var(--dokun);
+  margin: -11px -6px; padding-inline: 6px; border-radius: var(--kose); /* hedef satırı uzatmaz */
+  color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px;
+}
+/* Oturum sorgulanırken cümlenin yeri görünmez kopyasıyla tutulur; gelince şerit uzamaz. */
+.tasindik-not { display: grid; min-width: 0; }
+.tasindik-not::before { content: attr(data-yer); visibility: hidden; }
+.tasindik-not::before, .tasindik-not > span { grid-area: 1 / 1; }
+.tasindik .icon-btn { margin-right: -13px; color: inherit; }
+/* Dışa çizilen halkayı ekranın kenarı ve bant keserdi. */
+.tasindik :focus-visible { outline-offset: -3px; }
+[data-ff="phone"] .tasindik ~ .icerik { padding-top: 18px; }
+/* Tepsi bandın altından açılır; şerit bandı aşağı ittiği kadar kısalır. */
+:root:not([data-ff="phone"]) .tasindik ~ .bant-yer .bant:not([data-dar]) .tepsi {
+  max-height: calc(100dvh - var(--bant-simdi) - 80px);
+}
+
 /* ══ CÜMLE BANDI ══════════════════════════════════════════════════════════════ */
 .bant-yer { flex: none; }
 .bant {

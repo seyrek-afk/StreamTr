@@ -13,14 +13,14 @@ function uygula() {
 }
 
 // Tam ekran katman davranışı (arama, ayrıntı): kaydırma kilidi, odak, Escape ve
-// `gecmis` ise tarayıcı geri tuşu. Dönen ref katmanın en dış öğesine verilir.
-export function useKatman(onKapat, { gecmis = false } = {}) {
+// tarayıcının geri tuşu. Dönen ref katmanın en dış öğesine verilir.
+export function useKatman(onKapat) {
   const ref = useRef(null)
   const kapatRef = useRef(onKapat)
   kapatRef.current = onKapat
   // Çizim sırasında okunur: efekt çalışana dek autoFocus odağı katmana taşımış olur.
   const [acan] = useState(() => document.activeElement)
-  useHistoryLayer(gecmis, onKapat)
+  useHistoryLayer(true, onKapat)
 
   useEffect(() => {
     yigin.push(ref)

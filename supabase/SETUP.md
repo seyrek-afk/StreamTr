@@ -39,10 +39,11 @@ kendi favorilerini görür).
 
 ## 5) URL ayarları (yönlendirme)
 **Authentication → URL Configuration**:
-- **Site URL**: üretim adresiniz (yoksa `http://localhost:3001`)
+- **Site URL**: `https://vizyonradar.onrender.com`
 - **Redirect URLs** listesine ekleyin:
   - `http://localhost:3001` (yerel geliştirme — `vite.config.js` portu 3001)
-  - üretim adresiniz (ör. `https://streamtr.example.com`)
+  - `https://vizyonradar.onrender.com` (üretim)
+  - `https://streamtr.onrender.com` (eski adres; aynı derleme orada da yayında, silmeyin)
 
 ## 6) Çalıştır
 ```bash
@@ -81,7 +82,7 @@ npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
 # Opsiyonel ayarlar (varsayılanlar parantez içinde):
 npx supabase secrets set ANTHROPIC_MODEL=claude-sonnet-5        # varsayılan: claude-sonnet-5
 npx supabase secrets set AI_SEARCH_DAILY_QUOTA=20               # (20) kişi/gün
-npx supabase secrets set AI_SEARCH_ALLOWED_ORIGINS=https://streamtr.onrender.com,http://localhost:3001
+npx supabase secrets set AI_SEARCH_ALLOWED_ORIGINS=https://vizyonradar.onrender.com,https://streamtr.onrender.com,http://localhost:3001
 ```
 > `SUPABASE_URL` ve `SUPABASE_SERVICE_ROLE_KEY` edge function ortamına Supabase
 > tarafından otomatik verilir — elle girilmez.

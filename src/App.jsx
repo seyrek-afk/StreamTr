@@ -5,9 +5,9 @@ import AramaKatmani from './components/AramaKatmani.jsx'
 import Bant from './components/bant/Bant.jsx'
 import Kesif from './components/Kesif.jsx'
 import Listem from './components/Listem.jsx'
+import TasindikSeridi from './components/TasindikSeridi.jsx'
 import UndoToast from './components/UndoToast.jsx'
 import { AyrintiProvider } from './contexts/AyrintiContext.jsx'
-import { useDevice } from './contexts/DeviceContext.jsx'
 import { useTheme } from './contexts/ThemeContext.jsx'
 import { useHistoryLayer } from './hooks/useHistoryLayer.js'
 import { bandiBoya, bantRenkleri } from './lib/bant.js'
@@ -16,7 +16,6 @@ import { readShowAnimation, saveShowAnimation } from './lib/listLogic.js'
 import { scrollToTop } from './lib/scroll.js'
 
 export default function App() {
-  const { isPhone } = useDevice()
   const { theme } = useTheme()
 
   const [cumle, setCumle] = useState(ilkCumle)
@@ -60,7 +59,7 @@ export default function App() {
     window.scrollTo(0, listemde ? 0 : kesifKonumuRef.current)
   }, [listemde])
 
-  useHistoryLayer(isPhone && listemde, () => gorunumeGec('kesif'))
+  useHistoryLayer(listemde, () => gorunumeGec('kesif'))
 
   const listeyiAc = useCallback((liste) => { setAcikListe(liste); scrollToTop() }, [])
   const markayaDon = (yeni) => (yeni === gorunum ? scrollToTop() : gorunumeGec(yeni))
@@ -73,6 +72,7 @@ export default function App() {
   return (
     <AyrintiProvider>
       <div className="kabuk">
+        <TasindikSeridi />
         <Bant
           cumle={cumle} onCumle={cumleyiDegistir}
           gorunum={gorunum} onGorunum={markayaDon}

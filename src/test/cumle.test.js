@@ -94,7 +94,19 @@ describe('telefonun tek satırı', () => {
   it('seçilmemiş hissi yazmaz, seçilmiş koşulları yazar', () => {
     const cumle = { ...VARSAYILAN_CUMLE, platform: 'TV+' }
     expect(cumleDuzMetni(VARSAYILAN_CUMLE)).toBe('Bu akşam bir dizi istiyorum.')
-    expect(cumleDuzMetni(cumle)).toBe("Bu akşam bir dizi istiyorum, Turkcell TV+'ta olsun.")
-    expect(cumleDuzMetni({ ...cumle, his: 'ger' })).toBe("Bu akşam bir dizi istiyorum, beni gersin, Turkcell TV+'ta olsun.")
+    expect(cumleDuzMetni(cumle)).toBe("Bir dizi, Turkcell TV+'ta olsun.")
+    expect(cumleDuzMetni({ ...cumle, his: 'ger' })).toBe("Bir dizi, beni gersin, Turkcell TV+'ta olsun.")
+  })
+
+  it('kısa biçim her "ne" değerinde büyük harfle başlar, koşulsuz cümle tam kalır', () => {
+    const kisa = (ne, ek) => cumleDuzMetni({ ...VARSAYILAN_CUMLE, ne, ...ek })
+    expect(YUVALAR.ne.secenekler.map(s => kisa(s.deger, { his: 'ger', platform: 'Netflix' }))).toEqual([
+      "Bir dizi, beni gersin, Netflix'te olsun.",
+      "Bir film, beni gersin, Netflix'te olsun.",
+      "Dizi ya da film, beni gersin, Netflix'te olsun.",
+    ])
+    expect(kisa('ikisi')).toBe('Bu akşam dizi ya da film istiyorum.')
+    expect(kisa('film', { gundem: true })).toBe('Bir film, bu hafta konuşulsun.')
+    expect(kisa('dizi', { sirala: 'puan' })).toBe('Bu akşam bir dizi istiyorum.')
   })
 })

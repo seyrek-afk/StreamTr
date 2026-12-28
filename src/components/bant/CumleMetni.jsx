@@ -11,10 +11,13 @@ function yanCumleler(cumle) {
 
 export const eklenebilirYuvalar = (cumle) => kalanYuvalar(cumle).filter(yuva => yuva !== 'his')
 
-// Telefonun tek satırı. Seçilmemiş his yazılmaz, yoksa seçilmiş koşullar satıra sığmıyor.
+// Telefonun tek satırı. Seçilmemiş his yazılmaz; koşul varsa cümlenin değişmeyen başı da
+// düşer, yoksa seçilmiş koşullar satıra sığmıyor.
 export function cumleDuzMetni(cumle) {
   const kosullar = etkinKosullar(cumle).map(k => k.metin)
-  return `${[`${CUMLE_BASI} ${yuvaMetni('ne', cumle.ne)} ${CUMLE_FIILI}`, ...kosullar].join(', ')}.`
+  const ne = yuvaMetni('ne', cumle.ne)
+  if (kosullar.length === 0) return `${CUMLE_BASI} ${ne} ${CUMLE_FIILI}.`
+  return `${[ne.charAt(0).toLocaleUpperCase('tr-TR') + ne.slice(1), ...kosullar].join(', ')}.`
 }
 
 export default function CumleMetni({ cumle, acikSozcuk, onSozcuk, hidden }) {

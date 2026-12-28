@@ -4,7 +4,6 @@ import { ArrowLeft, RefreshCw, Sparkles } from 'lucide-react'
 import AiSearchPanel from './AiSearchPanel.jsx'
 import { SearchField, SuggestionList } from './SearchBar.jsx'
 import { useAyrintiAc } from '../contexts/AyrintiContext.jsx'
-import { useDevice } from '../contexts/DeviceContext.jsx'
 import { useAiSearch } from '../hooks/useAiSearch.js'
 import { useKatman } from '../hooks/useKatman.js'
 import { useSearch } from '../hooks/useSearch.js'
@@ -14,8 +13,7 @@ import { EXAMPLE_PROMPTS } from '../lib/aiQuery.js'
 // öneriler gelir, "Bunu tarif olarak ara" yazılanı serbest metin aramasına verir.
 // Metin modele yalnız o satıra (ya da bir örneğe) dokunulunca gider.
 export default function AramaKatmani({ onKapat }) {
-  const { isPhone } = useDevice()
-  const katmanRef = useKatman(onKapat, { gecmis: isPhone })
+  const katmanRef = useKatman(onKapat)
   const ayrintiAc = useAyrintiAc()
   const search = useSearch()
   const ai = useAiSearch()

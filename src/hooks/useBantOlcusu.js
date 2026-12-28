@@ -48,9 +48,11 @@ export function useBantOlcusu({ isPhone, tepsiAcik }) {
   useEffect(() => {
     const bak = () => {
       const y = window.scrollY
+      // Üstünde "taşındık" şeridi varken bant sayfanın tepesinde başlamaz.
+      const bandinYeri = bantRef.current.parentElement.offsetTop
       setKaymis(onceki => (isPhone
         ? y > (onceki ? TELEFON_ACIL : TELEFON_DARAL)
-        : tamRef.current > DAR_BANT && y > tamRef.current - DAR_BANT))
+        : tamRef.current > DAR_BANT && y > bandinYeri + tamRef.current - DAR_BANT))
       setElleAcik(k => (k !== null && Math.abs(y - k) > ELLE_ACIK_PAYI ? null : k))
     }
     bak()

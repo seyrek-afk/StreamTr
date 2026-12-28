@@ -299,6 +299,150 @@ describe('arama katmanı', () => {
   })
 })
 
+describe.each([['masaüstü', false], ['telefon', true]])('tarayıcının geri tuşu, %s', (_, telefon) => {
+  const bantta = (ad) => icinde('.bant').getByRole('button', { name: ad })
+  const listemAcik = () => document.querySelector('.icerik > div').hidden
+  const pencere = () => document.querySelector('.modal-detail')
+  const arama = () => document.querySelector('.arama')
+  const geri = async () => { window.history.back(); await otur() }
+  // Geçmişte geri gitmek eşzamansızdır; süre değil olay döngüsü turu beklenir.
+  const otur = () => act(async () => { for (let tur = 0; tur < 25; tur++) await new Promise(r => setTimeout(r, 2)) })
+  let taban = { taban: 0 }
+
+  const kur = async () => {
+    await otur() // önceki testin geri gidişi bu tabana sızmasın
+    taban = { taban: taban.taban + 1 } // ortak olsaydı fazladan back() görünmezdi
+    window.history.pushState(taban, '', '/')
+    kayitlariYaz(kayit(1, { like: 2 }))
+    await ac({ telefon })
+  }
+  const listemeGit = () => {
+    const ozet = document.querySelector('.bant-ozet') // telefonda kaydırınca bant tek satırdır
+    if (ozet) fireEvent.click(ozet)
+    fireEvent.click(bantta('Listem'))
+  }
+  const kayitliyiAc = () => {
+    const kartlar = [...document.querySelectorAll('.icerik > div:not([hidden]) .kart-ac')]
+    fireEvent.click(kartlar.find(k => k.textContent.includes('Kayıt 1')))
+    expect(pencere()).toBeTruthy()
+  }
+
+  it('Listem ve ayrıntı açıkken önce ayrıntıyı, sonra Listem\'i kapatır; kaydırma yeri korunur', async () => {
+    await kur()
+    kaydir(640)
+    listemeGit()
+    kayitliyiAc()
+    await geri()
+    expect(pencere()).toBeNull()
+    expect(listemAcik()).toBe(true)
+    await geri()
+    expect(listemAcik()).toBe(false)
+    expect(window.scrollTo).toHaveBeenLastCalledWith(0, 640)
+    expect(window.history.state).toEqual(taban)
+  })
+
+  it('Listem, arama, ayrıntı: her geri basışı bir katman kapatır', async () => {
+    await kur()
+    fireEvent.click(bantta('Listem'))
+    fireEvent.click(bantta('Ara'))
+    const aramaGirisi = window.history.state
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'matrix' } })
+    fireEvent.click(await waitFor(() => icinde('.arama').getByRole('button', { name: /^Matrix/ })))
+    // Pencere çizilir çizilmez giriş henüz yazılmamış olabilir.
+    await waitFor(() => { expect(pencere()).toBeTruthy(); expect(window.history.state).not.toEqual(aramaGirisi) })
+    await geri()
+    expect([pencere(), Boolean(arama()), listemAcik()]).toEqual([null, true, true])
+    await geri()
+    expect([arama(), listemAcik()]).toEqual([null, true])
+    await geri()
+    expect(listemAcik()).toBe(false)
+    expect(window.history.state).toEqual(taban)
+  })
+
+  it('X ve hemen ardından "Program" ile kapatınca ölü giriş kalmaz, kaydırma yeri korunur', async () => {
+    await kur()
+    kaydir(640)
+    listemeGit()
+    kayitliyiAc()
+    fireEvent.click(within(pencere()).getByRole('button', { name: 'Kapat' }))
+    fireEvent.click(bantta('Program'))
+    await otur()
+    expect([pencere(), listemAcik()]).toEqual([null, false])
+    expect(window.scrollTo).toHaveBeenLastCalledWith(0, 640)
+    expect(window.history.state).toEqual(taban)
+  })
+
+  it('Escape yalnız üstteki katmanı kapatır, geçmiş de bir adım iner', async () => {
+    await kur()
+    listemeGit()
+    const listemGirisi = window.history.state
+    kayitliyiAc()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await otur()
+    expect([pencere(), listemAcik()]).toEqual([null, true])
+    expect(window.history.state).toEqual(listemGirisi)
+  })
+})
+
+describe('eski adresteki "taşındık" şeridi', () => {
+  const eskiAdreste = () => vi.stubGlobal('location', new URL('https://streamtr.onrender.com/'))
+  beforeEach(() => sessionStorage.clear())
+
+  it('sayfanın en üstünde, bandın önünde ve akıştadır; Listem\'de de durur, eski ad yazmaz', async () => {
+    eskiAdreste()
+    kayitlariYaz(kayit(1, { like: 2 }))
+    await ac()
+    const serit = document.querySelector('.kabuk').firstElementChild
+    expect(serit).toHaveClass('tasindik')
+    expect(serit.nextElementSibling).toHaveClass('bant-yer')
+    fireEvent.click(icinde('.bant').getByRole('button', { name: 'Listem' }))
+    expect(document.querySelector('.tasindik')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/streamtr/i)
+  })
+
+  it('bant şeridin boyu kadar geç daralır, şerit kapanınca eski eşiğe döner', async () => {
+    eskiAdreste()
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function () {
+      return this.classList.contains('bant') ? (this.dataset.dar ? 56 : 260) : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function () {
+      return this.classList.contains('bant-yer') && document.querySelector('.tasindik') ? 48 : 0
+    })
+    await ac()
+    const dar = () => document.querySelector('.bant').hasAttribute('data-dar')
+    kaydir(252)
+    expect(dar()).toBe(false)
+    kaydir(253)
+    expect(dar()).toBe(true)
+    expect(document.querySelector('.bant-yer').style.height).toBe('260px')
+    kaydir(252)
+    expect(dar()).toBe(false)
+    kaydir(20)
+    fireEvent.click(icinde('.tasindik').getByRole('button', { name: 'Adres bildirimini kapat' }))
+    expect(dar()).toBe(false)
+    kaydir(205)
+    expect(dar()).toBe(true)
+  })
+})
+
+describe('telefonda "taşındık" şeridi ve dar bant', () => {
+  it('şerit içeriğin başındadır: altta sabit banttan ve içerikten önce gelir', async () => {
+    vi.stubGlobal('location', new URL('https://streamtr.onrender.com/'))
+    sessionStorage.clear()
+    await ac({ telefon: true })
+    const serit = document.querySelector('.kabuk').firstElementChild
+    expect(serit).toHaveClass('tasindik')
+    expect(serit.compareDocumentPosition(document.getElementById('icerik')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('koşul seçiliyken tek satır kısa cümleyi yazar', async () => {
+    await ac({ telefon: true })
+    await sec('bir koşul daha', "Netflix'te olsun")
+    kaydir(400)
+    expect(document.querySelector('.bant-ozet').textContent).toBe("Bir dizi, Netflix'te olsun.")
+  })
+})
+
 describe('"Bana göre değil"', () => {
   it('ayrıntıdan iki dokunuş: katman kapanır, kart gider, geri al getirir', async () => {
     await ac({ telefon: true })

@@ -3,21 +3,19 @@ import { createPortal } from 'react-dom'
 import { X, ChevronLeft } from 'lucide-react'
 import DetailBody from './DetailBody.jsx'
 import { DURUM_GIZLI } from '../contexts/FavoritesContext.jsx'
-import { useDevice } from '../contexts/DeviceContext.jsx'
 import { useKatman } from '../hooks/useKatman.js'
 
 // Yapım ayrıntısı katmanı; telefonda alt sayfa olarak çizilir (CSS).
 //
 // Pencere içinden bir benzer yapıma/filmografi öğesine tıklamak İKİNCİ bir
-// pencere açmaz; içerik değişir ve "Geri" ile önceki yapıma dönülür. Telefonun
+// pencere açmaz; içerik değişir ve "Geri" ile önceki yapıma dönülür. Tarayıcının
 // geri tuşu her zaman pencerenin tamamını kapatır: öngörülebilir tek kural.
 export default function DetailOverlay({ item, onClose }) {
   const [yigin, setYigin] = useState([item])
   const guncel = yigin[yigin.length - 1]
   const onceki = yigin.length > 1 ? yigin[yigin.length - 2] : null
 
-  const { isPhone } = useDevice()
-  const katmanRef = useKatman(onClose, { gecmis: isPhone })
+  const katmanRef = useKatman(onClose)
 
   // Yapım değişince yeni içeriği baştan göster
   useEffect(() => { katmanRef.current?.scrollTo?.(0, 0) }, [yigin.length, katmanRef])
