@@ -27,7 +27,7 @@ export function isValidTmdbRef(id, mediaType) {
 }
 
 // ── TR Yayın Platformu Eşlemesi ───────────────────────────────────────────────
-// TMDB provider_id → StreamTR platform id (ALL_PLATFORMS sabitindeki id ile birebir).
+// TMDB provider_id → platform id (ALL_PLATFORMS sabitindeki id ile birebir).
 // "Mubi" yazımı tutarlı tutulur: PLAT_MAP anahtarı "Mubi" olduğundan "MUBI"
 // kullanılmaz — tekilleştirme ve rozet eşleşmesi bozulmasın.
 //
@@ -51,6 +51,7 @@ export const PROVIDER_MAP = {
   384:  'HBO Max',
   11:   'Mubi',
   1759: 'Mubi',
+  201:  'Mubi',  // "MUBI Amazon Channel": aynı servisin Prime Video üzerinden satılan aboneliği
   531:  'Paramount+',
   // Yerli (TMDB TR listesinden doğrulanmış)
   342:  'puhutv',
@@ -64,13 +65,13 @@ export const PROVIDER_MAP = {
 
 // TMDB watch/providers yanıtından TR platformlarını string[] olarak döndürür.
 // wpJson: fetch(`/watch/providers`).json() sonucu
-// Önce flatrate, sonra free; PROVIDER_MAP'te eşleşmeyenler provider_name'e düşer.
+// Önce flatrate, sonra free ve ads (puhutv reklamlı yayındır); PROVIDER_MAP'te eşleşmeyenler provider_name'e düşer.
 // Tekilleştirir (Set ile), ekleme sırasını korur. TR verisi yoksa [].
 export function mapTrProviders(wpJson) {
   try {
     const tr = wpJson?.results?.TR
     if (!tr) return []
-    const all = [...(tr.flatrate || []), ...(tr.free || [])]
+    const all = [...(tr.flatrate || []), ...(tr.free || []), ...(tr.ads || [])]
     if (all.length === 0) return []
     const seen = new Set()
     const list = []
@@ -91,6 +92,11 @@ export function mapTrProviders(wpJson) {
 // Güvenlik: isValidTmdbRef kontrolü — geçersizse ağ isteği yapmadan [].
 // VITE_TMDB_KEY yoksa []. AbortError dahil her hatada [].
 export async function fetchTrPlatforms(mediaType, id, signal) {
+  return (await trPlatformlariIste(mediaType, id, signal)) ?? []
+}
+
+// Aynı istek; yanıt alınamadıysa [] yerine null ("platformu yok"tan ayrılsın).
+export async function trPlatformlariIste(mediaType, id, signal) {
   if (!isValidTmdbRef(id, mediaType)) return []
   const KEY = import.meta.env.VITE_TMDB_KEY
   if (!KEY) return []
@@ -99,10 +105,11 @@ export async function fetchTrPlatforms(mediaType, id, signal) {
       `https://api.themoviedb.org/3/${mediaType}/${id}/watch/providers?api_key=${KEY}`,
       { signal }
     )
-    if (!res.ok) return []
+    if (!res.ok) return null
     const json = await res.json()
     return mapTrProviders(json)
-  } catch {
-    return []
+  } catch (e) {
+    if (e?.name !== 'AbortError') console.warn('Platform bilgisi alınamadı:', e?.message || e)
+    return null
   }
 }

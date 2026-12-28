@@ -40,6 +40,8 @@ const EMPTY_AUTH = {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(isSupabaseConfigured)
+  // Oturum her yenilendiğinde artar: kopuk ağda gidemeyen işler yeniden denensin.
+  const [yenilemeNo, setYenilemeNo] = useState(0)
 
   // Açılışta mevcut oturumu oku + oturum değişimlerini dinle.
   useEffect(() => {
@@ -54,13 +56,23 @@ export function AuthProvider({ children }) {
       if (!alive) return
       if (!sb) { setLoading(false); return }
 
-      sb.auth.getSession().then(({ data }) => {
+      sb.auth.getSession().then(({ data, error }) => {
         if (!alive) return
+        // Süresi dolan oturum kopuk ağda yenilenemedi: bu çıkış değildir. "Bakılıyor"
+        // sürer, istemci ağ dönünce kendisi yeniler ve TOKEN_REFRESHED gelir. Çıkış
+        // sayılsaydı bu sırada verilen kararlar yerel listeye yazılıp kaybolurdu.
+        if (error?.name === 'AuthRetryableFetchError') return
         setUser(mapUser(data?.session?.user))
         setLoading(false)
+      }).catch(e => {
+        console.warn('Oturum okunamadı:', e?.message || e)
+        if (alive) setLoading(false)
       })
 
-      sub = sb.auth.onAuthStateChange((_event, session) => {
+      sub = sb.auth.onAuthStateChange((event, session) => {
+        // Yenileme hatasını "oturum yok" diye bildirir; açılışın cevabı getSession'da.
+        if (event === 'INITIAL_SESSION') return
+        if (event === 'TOKEN_REFRESHED') setYenilemeNo(n => n + 1)
         setUser(mapUser(session?.user))
         setLoading(false)
       }).data
@@ -125,13 +137,20 @@ export function AuthProvider({ children }) {
   const signOut = useCallback(async () => {
     const sb = await getSupabase()
     if (!sb) return
-    await sb.auth.signOut()
+    // Kütüphane ağ hatasında oturumu cihazda bırakıyor: ortak bilgisayarda çıkan
+    // kişi sayfa yenilenince geri gelirdi. Yerel kayıt her durumda silinir.
+    const { error } = await sb.auth.signOut().catch(e => ({ error: e })) ?? {}
+    if (error) {
+      console.warn('Sunucuda oturum kapatılamadı, cihazdaki kayıt siliniyor:', error.message)
+      try { localStorage.removeItem(sb.auth.storageKey) } catch { /* depo kapalı: saklı oturum da yok */ }
+    }
     setUser(null)
   }, [])
 
   const value = {
     user,
     loading,
+    yenilemeNo,
     configured: isSupabaseConfigured,
     isAuthed: !!user,
     sendEmailCode,

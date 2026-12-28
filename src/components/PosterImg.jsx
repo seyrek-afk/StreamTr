@@ -2,38 +2,43 @@ import { useState } from 'react'
 import { Film } from 'lucide-react'
 import { POSTER_GRADIENTS } from '../constants/index.js'
 
+const adres = (boy, path) => `https://image.tmdb.org/t/p/${boy}${path}`
+
 // Poster yoksa başlıktan türetilen sabit bir degrade + film ikonu gösterilir.
-// Emoji KULLANILMAZ: her platformda farklı çizilir ve ikon setinin çizgisiyle
-// uyuşmaz. alt="" bilinçli: başlık zaten kartın kendi etiketinde okunuyor,
-// ekran okuyucuya iki kez söylemenin faydası yok.
-// size: TMDB görsel boyu. Varsayılan kart posteri için; büyük kutular w342 ister.
-export default function PosterImg({ path, title, size = 'w185' }) {
+// alt="" bilinçli: başlık zaten kartın kendi etiketinde okunuyor, ekran
+// okuyucuya iki kez söylemenin faydası yok.
+// size: tek boy (küçük kutular). Verilmezse tarayıcı iki kart boyundan seçer.
+export default function PosterImg({ path, title, size, oncelikli = false }) {
   const [err, setErr]       = useState(false)
   const [loaded, setLoaded] = useState(false)
 
   const idx = title ? Math.abs(title.charCodeAt(0) + (title.charCodeAt(1) || 0)) % POSTER_GRADIENTS.length : 0
   const [c1, c2] = POSTER_GRADIENTS[idx]
+  const zemin = { background: `linear-gradient(160deg, ${c1} 0%, ${c2} 100%)` }
 
   if (!path || err) {
     return (
-      <div className="poster-fallback" style={{ background: `linear-gradient(160deg, ${c1} 0%, ${c2} 100%)` }}>
+      <span className="poster-fallback" style={zemin}>
         <Film size={20} aria-hidden="true" />
         <span>{(title || '').substring(0, 24)}</span>
-      </div>
+      </span>
     )
   }
 
   return (
-    <div className="poster-img" style={{ background: `linear-gradient(160deg,${c1},${c2})` }}>
+    <span className="poster-img" style={zemin}>
       <img
-        src={`https://image.tmdb.org/t/p/${size}${path}`}
+        src={adres(size ?? 'w342', path)}
+        srcSet={size ? undefined : `${adres('w185', path)} 185w, ${adres('w342', path)} 342w`}
+        sizes={size ? undefined : '(max-width: 719px) 31vw, 230px'}
         alt=""
-        loading="lazy"
+        loading={oncelikli ? 'eager' : 'lazy'}
+        fetchpriority={oncelikli ? 'high' : undefined}
         decoding="async"
         onLoad={() => setLoaded(true)}
         onError={() => setErr(true)}
         style={{ opacity: loaded ? 1 : 0 }}
       />
-    </div>
+    </span>
   )
 }

@@ -3,6 +3,7 @@ import { resolveQuery } from '../lib/aiQuery.js'
 import { tmdbToListCard } from '../lib/cards.js'
 import { poolMean } from '../lib/discover.js'
 import { genreIdsFor, genresUnsupportedFor } from '../lib/genres.js'
+import { useLatinBaslik } from './useLatinBaslik.js'
 
 const TMDB_BASE = 'https://api.themoviedb.org/3'
 const TMDB_KEY  = import.meta.env.VITE_TMDB_KEY
@@ -182,5 +183,5 @@ export function useAiSearch() {
     setNotice(null)
   }, [])
 
-  return { prompt, setPrompt, results, explain, loading, error, searched, source, notice, run, clear }
+  return { prompt, setPrompt, results: useLatinBaslik(results), explain, loading, error, searched, source, notice, run, clear }
 }

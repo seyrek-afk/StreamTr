@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, renderHook, act, fireEvent, screen } from '@testing-library/react'
+import { render, renderHook, act, screen } from '@testing-library/react'
 import React from 'react'
-import { detectDevice, resolveFormFactor, useFormFactor } from '../hooks/useFormFactor.js'
+import { detectDevice, useFormFactor } from '../hooks/useFormFactor.js'
 import { DeviceProvider, useDevice } from '../contexts/DeviceContext.jsx'
 
 // Kontrol edilebilir matchMedia: sorgu → eşleşme tablosu; `ortam()` ile
@@ -64,15 +64,6 @@ describe('detectDevice — karar matrisi', () => {
   })
 })
 
-describe('resolveFormFactor — kullanıcı tercihi', () => {
-  it('auto algılananı korur, phone/desktop ezer, bilinmeyen değer yok sayılır', () => {
-    expect(resolveFormFactor('tablet', 'auto')).toBe('tablet')
-    expect(resolveFormFactor('desktop', 'phone')).toBe('phone')
-    expect(resolveFormFactor('phone', 'desktop')).toBe('desktop')
-    expect(resolveFormFactor('phone', 'saçma')).toBe('phone')
-  })
-})
-
 describe('useFormFactor — canlı takip', () => {
   beforeEach(kurMatchMedia)
 
@@ -100,18 +91,7 @@ describe('useFormFactor — canlı takip', () => {
   })
 })
 
-function Gosterge() {
-  const d = useDevice()
-  return (
-    <div>
-      <span data-testid="ff">{d.formFactor}</span>
-      <span data-testid="algilanan">{d.detectedFormFactor}</span>
-      <span data-testid="override">{d.override}</span>
-      <button onClick={() => d.setOverride('desktop')}>masaüstü</button>
-      <button onClick={() => d.setOverride('auto')}>otomatik</button>
-    </div>
-  )
-}
+const Gosterge = () => <span data-testid="ff">{useDevice().formFactor}</span>
 
 describe('DeviceProvider', () => {
   beforeEach(() => { kurMatchMedia(); localStorage.clear() })
@@ -133,32 +113,12 @@ describe('DeviceProvider', () => {
     expect(document.documentElement.dataset.input).toBe('pointer')
   })
 
-  it('kullanıcı tercihi algılananı ezer, saklanır ve "otomatik" ile geri alınır', () => {
+  it('elle cihaz seçimi yok: eski kayıt kararı etkilemez ve silinir', () => {
+    localStorage.setItem('streamtr-gorunum', 'desktop')
     ortam({ [DAR]: true, [ORTA]: true })
     render(<DeviceProvider><Gosterge /></DeviceProvider>)
     expect(screen.getByTestId('ff').textContent).toBe('phone')
-
-    fireEvent.click(screen.getByText('masaüstü'))
-    expect(screen.getByTestId('ff').textContent).toBe('desktop')
-    // Algılanan değer değişmez — menü "Otomatik · telefon" yazabilir.
-    expect(screen.getByTestId('algilanan').textContent).toBe('phone')
-    expect(document.documentElement.dataset.ff).toBe('desktop')
-    expect(localStorage.getItem('streamtr-gorunum')).toBe('desktop')
-
-    fireEvent.click(screen.getByText('otomatik'))
-    expect(screen.getByTestId('ff').textContent).toBe('phone')
-    expect(localStorage.getItem('streamtr-gorunum')).toBe('auto')
-  })
-
-  it('saklı tercih açılışta okunur; bozuk değer "auto" sayılır', () => {
-    localStorage.setItem('streamtr-gorunum', 'phone')
-    const { unmount } = render(<DeviceProvider><Gosterge /></DeviceProvider>)
-    expect(screen.getByTestId('ff').textContent).toBe('phone')
-    unmount()
-
-    localStorage.setItem('streamtr-gorunum', 'tablet')
-    render(<DeviceProvider><Gosterge /></DeviceProvider>)
-    expect(screen.getByTestId('override').textContent).toBe('auto')
+    expect(localStorage.getItem('streamtr-gorunum')).toBeNull()
   })
 
   it('geliştirmede ?ff= kararı zorlar ama saklamaz', () => {
@@ -172,6 +132,5 @@ describe('DeviceProvider', () => {
   it('sağlayıcısız useDevice masaüstü yedeğini verir, patlamaz', () => {
     render(<Gosterge />)
     expect(screen.getByTestId('ff').textContent).toBe('desktop')
-    expect(() => fireEvent.click(screen.getByText('masaüstü'))).not.toThrow()
   })
 })

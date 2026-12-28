@@ -1,5 +1,6 @@
 ﻿import { describe, it, expect } from 'vitest'
 import { railsFor, RAIL_MIN_ITEMS, RAIL_PROVIDERS } from '../lib/rails.js'
+import { secenekler, SIRALAMALAR, VARSAYILAN_CUMLE } from '../lib/cumle.js'
 import { VOTE_MIN } from '../lib/discover.js'
 
 const NOW = new Date('2026-08-02T00:00:00Z')
@@ -23,7 +24,6 @@ describe('railsFor', () => {
         expect(typeof r.title).toBe('string')
         expect(['tv', 'movie']).toContain(r.mediaType)
         expect(typeof r.params).toBe('object')
-        expect(r.gridAction).toHaveProperty('type')
       })
     }
   })
@@ -80,17 +80,16 @@ describe('railsFor', () => {
     expect(RAIL_PROVIDERS).not.toContain('2235')
   })
 
-  it('kült rafları gridAction olarak yıl eşiği taşır', () => {
-    expect(railsFor('diziler', 'TR', NOW).find(r => r.key === 'kult').gridAction)
-      .toEqual({ type: 'yearsBefore', value: 2015 })
-    expect(railsFor('filmler', 'TR', NOW).find(r => r.key === 'kult').gridAction)
-      .toEqual({ type: 'yearsBefore', value: 2010 })
-  })
-
-  it('gridAction tipleri App\'in tanıdığı kümededir', () => {
-    const known = ['sort', 'genre', 'trOnly', 'yearsBefore']
-    const all = [...railsFor('diziler', 'TR', NOW), ...railsFor('filmler', 'TR', NOW)]
-    all.forEach(r => expect(known).toContain(r.gridAction.type))
+  it('"Tümü" yalnız cümlede tam karşılığı olan rafta var ve geçerli bir seçenek yazar', () => {
+    const tumu = (sekme) => Object.fromEntries(railsFor(sekme, 'TR', NOW).filter(r => r.tumu).map(r => [r.key, r.tumu]))
+    const hepsi = { ...tumu('diziler'), ...tumu('filmler') }
+    expect(Object.keys(hepsi).length).toBeGreaterThan(0)
+    expect(hepsi).not.toHaveProperty('kult')
+    for (const degisiklik of Object.values(hepsi)) {
+      const [[yuva, deger]] = Object.entries(degisiklik)
+      const gecerli = yuva === 'sirala' ? SIRALAMALAR : secenekler(yuva, VARSAYILAN_CUMLE)
+      expect(gecerli.map(s => s.deger)).toContain(deger)
+    }
   })
 
   it('RAIL_MIN_ITEMS yarım rafı engelleyecek kadar yüksektir', () => {

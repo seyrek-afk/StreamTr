@@ -1,48 +1,52 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { describe, it, expect, beforeEach } from 'vitest'
-import { faviconSvg, applyFavicon } from '../lib/favicon.js'
-import { THEMES, DESIGNS } from '../constants/index.js'
+import { render } from '@testing-library/react'
+import { createElement } from 'react'
+import BrandMark from '../components/BrandMark.jsx'
+import { ISARET, faviconSvg, applyFavicon } from '../lib/favicon.js'
+import { bantRenkleri } from '../lib/bant.js'
+import { DEFAULT_THEME_ID, THEMES } from '../constants/index.js'
 
-const theme = id => THEMES.find(t => t.id === id)
-
-describe('faviconSvg', () => {
-  it('uses the theme brand colors and background', () => {
-    const t = theme('kirmizi')
-    const svg = faviconSvg('katmanli', t)
-    expect(svg).toContain(t.css['--brand-from'])
-    expect(svg).toContain(t.css['--brand-to'])
-    expect(svg).toContain(`fill="${t.css['--bg']}"`)
-  })
-
-  it('produces a distinct icon for every design', () => {
-    const t = theme('neon')
-    const svgs = DESIGNS.map(d => faviconSvg(d.id, t))
-    expect(new Set(svgs).size).toBe(DESIGNS.length)
-    svgs.forEach(svg => {
-      expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true)
-      expect(svg.endsWith('</svg>')).toBe(true)
-    })
-  })
-
-  it('falls back to Katmanlı Sinyal for an unknown design', () => {
-    const t = theme('neon')
-    expect(faviconSvg('yok', t)).toBe(faviconSvg('katmanli', t))
-  })
-})
-
-describe('applyFavicon', () => {
+describe('favicon', () => {
   beforeEach(() => { document.head.innerHTML = '' })
 
-  it('updates the existing icon link with a data URL', () => {
-    document.head.innerHTML = '<link rel="icon" type="image/svg+xml" href="/favicon.svg">'
-    applyFavicon('mercek', theme('ocean'))
-    const links = document.querySelectorAll('link[rel="icon"]')
-    expect(links).toHaveLength(1)
-    expect(links[0].getAttribute('href')).toMatch(/^data:image\/svg\+xml,/)
-    expect(decodeURIComponent(links[0].getAttribute('href'))).toContain('#009fd4')
+  it('her temada bandın rengi ve mürekkebiyle çizilir', () => {
+    for (const tema of THEMES) {
+      const { bant, murekkep } = bantRenkleri(null, tema)
+      expect(faviconSvg(tema)).toContain(`fill="${bant}"`)
+      expect(faviconSvg(tema)).toContain(`stroke="${murekkep}"`)
+    }
   })
 
-  it('creates the icon link when missing', () => {
-    applyFavicon('sade', theme('neon'))
-    expect(document.querySelector('link[rel="icon"]')).not.toBeNull()
+  it('bantta ve sekmede aynı işaret: halka, dolu dilim, iç yay', () => {
+    const kutu = document.createElement('div')
+    kutu.innerHTML = faviconSvg(THEMES[0])
+    const { container } = render(createElement(BrandMark))
+    const { halka, dilim, yay } = ISARET
+    for (const kok of [kutu, container]) {
+      const olcu = (el, adlar) => adlar.map(ad => el.getAttribute(ad))
+      const halkalar = [...kok.querySelectorAll('circle')]
+      expect(halkalar.map(h => olcu(h, ['cx', 'cy', 'r', 'stroke-width'])))
+        .toEqual([['16', '16', String(halka.r), String(halka.kalinlik)]])
+      const [dolu, cizgi, ...fazla] = kok.querySelectorAll('path')
+      expect(dolu.getAttribute('d')).toBe(dilim)
+      expect(dolu.getAttribute('fill')).not.toBe('none')
+      expect(olcu(cizgi, ['d', 'stroke-width', 'stroke-linecap'])).toEqual([yay.d, String(yay.kalinlik), 'round'])
+      expect(fazla).toHaveLength(0)
+    }
+  })
+
+  it('public/favicon.svg varsayılan temanın simgesidir', () => {
+    const dosya = fs.readFileSync(path.resolve(__dirname, '../../public/favicon.svg'), 'utf8')
+    expect(dosya.trim()).toBe(faviconSvg(THEMES.find(t => t.id === DEFAULT_THEME_ID)))
+  })
+
+  it('var olan bağlantıyı günceller, yoksa oluşturur', () => {
+    applyFavicon(THEMES[0])
+    applyFavicon(THEMES[1])
+    const baglantilar = document.querySelectorAll('link[rel="icon"]')
+    expect(baglantilar).toHaveLength(1)
+    expect(decodeURIComponent(baglantilar[0].href)).toContain(faviconSvg(THEMES[1]))
   })
 })

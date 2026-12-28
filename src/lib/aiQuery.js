@@ -21,6 +21,7 @@
 // `parseQuery` SAF'tır — ağ çağrısı yapmaz.
 
 import { VOTE_MIN } from './discover.js'
+import { genreLabels } from './genres.js'
 import { COUNTRIES } from '../constants/countries.js'
 import { getSupabase, isSupabaseConfigured } from './supabase.js'
 
@@ -227,7 +228,7 @@ export function parseQuery(text) {
 
   const genres = matchGenres(t)
   if (genres.keys.length) {
-    explain.push({ label: 'Tür', value: genres.hits.join(', ') })
+    explain.push({ label: 'Tür', value: genreLabels(genres.keys).join(', ') })
   }
 
   const country = matchCountry(t)
@@ -355,7 +356,7 @@ export const EXAMPLE_PROMPTS = [
   'Evde arkadaşlarla izlemelik, puanı yüksek eski bir kült aksiyon filmi',
   'Hint sinemasından insan ve dine dair anlatımı olan filmler',
   'Ailecek izlenebilecek animasyon, çok uzun olmasın',
-  '90\'lar Kore gerilim dizileri',
+  '90\'lar İngiliz suç dizileri',
   'Uzay ve robot temalı yüksek puanlı bilim kurgu',
   'İntikam konulu Japon suç filmleri',
 ]

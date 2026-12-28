@@ -1,0 +1,34 @@
+/* Yazı tipleri kendi sunucumuzdan gelir. Paketlerin hazır CSS'i kullanılmaz:
+   Yunan ve Kiril alt kümelerini de getiriyor. Yalnız latin ve latin-ext
+   (ş ğ ı İ); başlıkta tek ağırlık, gövdede değişken eksen. */
+@font-face {
+  font-family: 'Sofia Sans'; font-style: normal; font-weight: 400 800; font-display: swap;
+  src: url('@fontsource-variable/sofia-sans/files/sofia-sans-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+100-130, U+132-151, U+154-17F, U+192, U+218-21B, U+237, U+2C7, U+2DD, U+1E80-1E85, U+1E9E, U+1EF2-1EF3, U+2020;
+}
+@font-face {
+  font-family: 'Sofia Sans'; font-style: normal; font-weight: 400 800; font-display: swap;
+  src: url('@fontsource-variable/sofia-sans/files/sofia-sans-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212;
+}
+@font-face {
+  font-family: 'Sofia Sans Extra Condensed'; font-style: normal; font-weight: 800; font-display: swap;
+  src: url('@fontsource/sofia-sans-extra-condensed/files/sofia-sans-extra-condensed-latin-ext-800-normal.woff2') format('woff2');
+  unicode-range: U+100-130, U+132-151, U+154-17F, U+192, U+218-21B, U+237, U+2C7, U+2DD, U+1E80-1E85, U+1E9E, U+1EF2-1EF3, U+2020;
+}
+@font-face {
+  font-family: 'Sofia Sans Extra Condensed'; font-style: normal; font-weight: 800; font-display: swap;
+  src: url('@fontsource/sofia-sans-extra-condensed/files/sofia-sans-extra-condensed-latin-800-normal.woff2') format('woff2');
+  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212;
+}
+
+/* Yazı tipi inene kadar görünen yedek aynı eni tutsun, satırlar yeniden
+   kırılıp sayfa kaymasın. Oranlar Chrome'da örnek cümleyle ölçüldü. */
+@font-face {
+  font-family: 'Govde Yedek'; src: local('Arial'), local('Roboto');
+  size-adjust: 94.5%;
+}
+@font-face {
+  font-family: 'Baslik Yedek'; src: local('Arial Bold'), local('Roboto Bold'), local('Arial');
+  size-adjust: 64.5%;
+}

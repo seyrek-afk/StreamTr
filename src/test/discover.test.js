@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  weightedScore, sortByWeightedScore, discoverUrl, listParams, poolMean,
+  weightedScore, sortByWeightedScore, discoverUrl, poolMean,
   VOTE_MIN, BAYES_M, BAYES_C,
 } from '../lib/discover.js'
 import { COUNTRIES, countryLabel, countryContentTitle, isKnownCountry } from '../constants/countries.js'
@@ -116,13 +116,6 @@ describe('discoverUrl', () => {
     const url = discoverUrl('tv', { apiKey: 'k', sort_by: undefined, with_genres: '' })
     expect(url).not.toContain('sort_by')
     expect(url).not.toContain('with_genres')
-  })
-})
-
-describe('listParams', () => {
-  it('oy eşiği ve sunucu sıralaması içerir', () => {
-    expect(listParams()['vote_count.gte']).toBe(VOTE_MIN)
-    expect(listParams().sort_by).toBe('vote_average.desc')
   })
 })
 

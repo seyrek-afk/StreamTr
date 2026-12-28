@@ -1,1825 +1,609 @@
-/* ═══════════════════════════════════════════════════════════════════════════
-   StreamTR — görsel dil v2 · "Sinema duvarı"
+/* ══ VizyonRadar ═══════════════════════════════════════════════════════════════
+   İki zemin var: rengi hisle değişen cümle bandı ve temanın koyu zemini.
+   Telefon farkları genişliğe değil karara bağlıdır: DeviceContext
+   <html data-ff="phone"> yazar. Gerekçeler DESIGN.md'de. */
 
-   Tez: posterler içeriğin kahramanı, arayüz onların sahnesi. Cesaret renkten
-   değil; büyük posterden, gerçek bir tipografik ölçekten, kararlı boşluktan ve
-   TEK bir kontrol dilinden gelir. Vurgu rengi yalnızca "şu an seçili olan" ve
-   "puan" için ayrılmıştır — her yere sürülen vurgu hiçbir yeri vurgulamaz.
-
-   Katman sırası: tokenlar → temel → hareket → kontrol dili → başlık → menü →
-   arama → AI → ızgara → kart → raflar → durumlar → footer → uyarlama.
-   ═══════════════════════════════════════════════════════════════════════════ */
-
-/* ── Tokenlar ───────────────────────────────────────────────────────────────
-   Renk değerleri ThemeContext tarafından documentElement'e yazılır; buradaki
-   set varsayılan tema "Neon Siber"in değerleridir (JS yüklenmeden önceki ilk
-   kare de doğru renkte çizilsin). Renkler ASLA bileşende sabitlenmez —
-   beş tema da aynı sözleşmeyi doldurur (bkz. constants/index.js). */
+/* Tema renklerini ThemeContext, --bant* renklerini App yazar. Buradakiler
+   varsayılan temanın (Neon Siber) değerleri: JS'ten önceki ilk kare için. */
 :root {
-  /* Yüzeyler */
+  color-scheme: dark;
+
+  --bant:            #00dc8a;
+  --bant-murekkep:   #1a1020;
+  --bant-soluk:      #143d37;
+  --bant-ustunde:    #04bf7b;
+  --bant-tam:        0px;
+  --bant-simdi:      0px;
+
   --bg:              #0a0a16;
   --bg-card:         #0c0f0c;
-  /* Yükseltilmiş yüzey (açılır menü, raf okları). Kartın aksine ARKASINI
-     örtmesi gerektiği için her temada opak olmak ZORUNDA. */
   --bg-elevated:     #141a16;
-  --bg-card-trend:   rgba(0,16,6,0.97);
-  /* Başlık bandı opak: yapışkan başlık altından içerik geçerken bulanık cam
-     yerine kararlı bir bant istiyoruz (hem daha net, hem bir kompozisyon
-     katmanı daha az). */
   --bg-header:       #08080f;
-  /* Kontrol yüzeyi — tüm etkileşimli kontroller tek zemini paylaşır. */
   --surface:         rgba(224,250,224,0.055);
   --surface-hover:   rgba(224,250,224,0.11);
-
-  /* Vurgu */
-  --accent:          #00dc8a;   /* dolgu ve kenarlık */
-  --accent-ink:      #00dc8a;   /* METİN olarak vurgu — AA garantili */
-  --accent-contrast: #04140c;   /* dolu vurgu üzerindeki mürekkep */
-  --accent-rgb:      0,220,138;
-
-  /* Kenarlıklar: hairline ayırıcı vs. kontrol kenarı iki ayrı iş. */
+  --accent:          #00dc8a;
+  --accent-ink:      #00dc8a;
+  --accent-contrast: #04140c;
   --border:          rgba(0,220,138,0.12);
   --border-strong:   rgba(0,220,138,0.30);
-  --border-trend:    rgba(0,220,138,0.20);
   --hover-border:    rgba(0,220,138,0.55);
-
-  /* Mürekkep rampası — üç kademe, hepsi AA (bkz. tasarım raporu ölçümleri). */
   --text:            #e0fae0;
   --text-muted:      rgba(224,250,224,0.74);
   --text-faint:      rgba(224,250,224,0.58);
 
-  --tab-active:      #00dc8a;
-  --trend-bar:       linear-gradient(90deg,#00dc8a,#00aee0);
-  --card-backdrop:   none;
-
-  /* Marka simgesinin gradyan uçları. Beş tema da bu iki değeri doldurur;
-     her temada --trend-bar ile aynı çifttir. */
-  --brand-from:      #00dc8a;
-  --brand-to:        #00aee0;
-
-  /* Durum renkleri temadan bağımsızdır: "taze" her temada yeşil, "hata" her
-     temada kırmızıdır. Bu yüzden bilinçli olarak yalnız :root'ta yaşarlar ve
-     tema sözleşmesinin parçası değildirler. */
+  /* Hata her temada kırmızı, onay yeşildir; tema sözleşmesine girmezler. */
   --ok-ink:          #7ed492;
   --danger-ink:      #ff8f8f;
   --danger-surface:  rgba(229,9,20,0.10);
   --danger-border:   rgba(229,9,20,0.28);
 
-  /* Tipografik ölçek — önceden 7.5px ile 14px arasına 13 farklı boy
-     sıkışmıştı. Altı basamak kaldı; taban 11px. */
-  --fs-display: 20px;  /* marka */
-  --fs-h1:      20px;  /* bölüm ve raf başlıkları */
-  --fs-h2:      15px;  /* kart başlığı, sekme */
-  --fs-body:    13px;  /* gövde, kontrol etiketi, menü seçeneği */
-  --fs-meta:    12px;  /* ikincil bilgi, sayaç, yıl */
-  --fs-micro:   11px;  /* rozet ve logotip — mutlak taban, istisnası yok */
+  --baslik: 'Sofia Sans Extra Condensed', 'Baslik Yedek', 'Arial Narrow', sans-serif;
+  --govde:  'Sofia Sans', 'Govde Yedek', system-ui, sans-serif;
+  --fs-govde: 16px;
+  --fs-ikincil: 14.5px;
+  --fs-kucuk: 13px;
 
-  /* Yarıçap — üç basamak. Hap (999px) yok: her kontrol aynı köşeyi kullanır. */
-  --r-sm: 6px;
-  --r-md: 10px;
-  --r-lg: 14px;
+  --kose: 8px;
+  --kose-buyuk: 14px;
+  --dokun: 44px;
+  --kenar: max(24px, calc((100% - 1320px) / 2));
 
-  /* Kontrol ölçeği — tek yükseklik tüm çubuğu hizalar. */
-  --ctl-h: 36px;
+  --yumusak: cubic-bezier(0.23, 1, 0.32, 1);
+  --kisa: 120ms;
+  --orta: 180ms;
 
-  /* Hareket — özel eğriler; CSS'in yerleşik easing'leri çok yumuşak kalıyor. */
-  --ease-out:    cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --dur-1: 120ms;  /* basma, renk, odak */
-  --dur-2: 180ms;  /* menü, panel, giriş */
-
-  /* Anlamsal z-index — 999 gibi keyfi değer yok. */
-  --z-header:   40;
-  --z-suggest: 150;
-  --z-menu:    200;
-  --z-modal:   300;
-  --z-player:  400;
-
-  /* Yerleşim ritmi */
-  --gutter:      24px;
-  --section-gap: 30px;
+  --z-bant: 40;
+  --z-modal: 300;
+  --z-bildirim: 350;
+  --z-oynatici: 400;
 }
+[data-ff="phone"] { --kenar: 16px; }
 
-/* ── Temel ────────────────────────────────────────────────────────────────── */
+/* ── Temel ─────────────────────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html { font-size: 16px; }
+[hidden] { display: none !important; }
+html { scrollbar-gutter: stable; scroll-padding-top: 72px; -webkit-text-size-adjust: 100%; }
+html[data-ff="phone"] { scroll-padding: 16px 0 calc(var(--bant-simdi) + 16px); }
 body {
-  background: var(--bg);
-  color: var(--text);
-  overflow-x: hidden;
-  /* 'DM Sans Variable' fontsource'un değişken font adı (bkz. main.jsx). */
-  font-family: 'DM Sans Variable', 'DM Sans', system-ui, -apple-system, sans-serif;
-  font-size: var(--fs-body);
+  background: var(--bg); color: var(--text);
+  font: 400 var(--fs-govde)/1.5 var(--govde);
   -webkit-font-smoothing: antialiased;
 }
 button, input, textarea { font: inherit; color: inherit; }
-
-/* Sayısal veri her yerde hizalı okunur (puanlar, sayaçlar, yıllar).
-   `monospace` KULLANILMAZ: Windows'ta Courier New'e düşüp tipografiyi bozuyordu. */
+button { background: none; border: 0; text-align: inherit; cursor: pointer; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+ul { list-style: none; }
 .tnum { font-variant-numeric: tabular-nums; }
+.tek-parca { white-space: nowrap; }
+.yalniz-okuyucu {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+#icerik:focus, .baslik:focus, [role="dialog"]:focus { outline: none; }
 
-/* Tek odak halkası — klavye kullanıcısı için her kontrolde aynı işaret. */
-.tab, .lens-option, .ctl, .btn, .dd-option, .dd-clear, .link-btn,
-.cc, .rail-card, .ai-example, .search-suggest-item, .icon-btn {
-  outline: none;
-}
-.tab:focus-visible, .lens-option:focus-visible, .ctl:focus-visible,
-.btn:focus-visible, .dd-option:focus-visible, .dd-clear:focus-visible,
-.link-btn:focus-visible, .cc:focus-visible, .rail-card:focus-visible,
-.ai-example:focus-visible, .search-suggest-item:focus-visible,
-.icon-btn:focus-visible, .search-field:focus-within {
-  outline: 2px solid var(--accent-ink);
-  outline-offset: 2px;
-}
-/* Kırpılan bağlamlarda halka içeri alınır (segment, menü satırı). */
-.lens-option:focus-visible, .dd-option:focus-visible, .dd-clear:focus-visible {
-  outline-offset: -2px;
-}
+@keyframes belir { from { opacity: 0; } }
+@keyframes buyu  { from { opacity: 0; transform: scale(0.97); } }
+@keyframes yuksel { from { opacity: 0; transform: translateY(24px); } }
+@keyframes don   { to { transform: rotate(360deg); } }
+@keyframes nabiz { 50% { opacity: 0.45; } }
+.spin { animation: don 0.8s linear infinite; }
 
-/* ── Hareket ilkeleri ───────────────────────────────────────────────────────
-   Yalnız transform/opacity animasyonu; çıkış girişten hızlı; 300ms üstü yok. */
-@keyframes shimmer  { from { background-position: -600px 0 } to { background-position: 600px 0 } }
-@keyframes spin     { to { transform: rotate(360deg) } }
-@keyframes fadeIn   { from { opacity: 0 } to { opacity: 1 } }
-@keyframes fadeOut  { to { opacity: 0 } }
-/* Azaltılmış harekette de aynı bekleme: yer değiştirme yok, yalnız opaklık. */
-@keyframes cikisSade { 0%, 35% { opacity: 1 } 100% { opacity: 0 } }
-@keyframes popIn    { from { opacity: 0; transform: scale(0.96) } to { opacity: 1; transform: scale(1) } }
-@keyframes sheetGir { from { opacity: 0; transform: translateY(28px) } to { opacity: 1; transform: none } }
+.kabuk { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+[data-ff="phone"] .kabuk { padding-bottom: var(--bant-tam); }
+.icerik { flex: 1; padding: 28px var(--kenar) 56px; }
+[data-ff="phone"] .icerik { padding-top: calc(18px + env(safe-area-inset-top)); padding-bottom: 36px; }
 
-.spin { animation: spin 0.7s linear infinite; }
+.baslik {
+  font: 800 30px/1.05 var(--baslik); color: var(--text);
+  text-wrap: balance;
+}
+.baslik-ana { font-size: 40px; margin-bottom: 18px; }
+[data-ff="phone"] .baslik { font-size: 27px; }
+[data-ff="phone"] .baslik-ana { font-size: 34px; margin-bottom: 14px; }
 
-/* Izgara girişleri: kart BAŞINA kademeli animasyon yoktu edildi. Filtreleme
-   günde onlarca kez yapılan bir eylem; 20 kartın sırayla süzülmesi arayüzü
-   yavaş hissettiriyordu. Yerine kapsayıcı düzeyinde tek, kısa bir çapraz
-   geçiş var — "yeni veri geldi" bilgisini verir, bekletmez. */
-.enter { animation: fadeIn 160ms var(--ease-out) both; }
+/* ══ CÜMLE BANDI ══════════════════════════════════════════════════════════════ */
+.bant-yer { flex: none; }
+.bant {
+  position: relative; z-index: var(--z-bant);
+  padding: 16px var(--kenar) 28px;
+  background: var(--bant); color: var(--bant-murekkep);
+  transition: background-color 240ms ease-out, color 240ms ease-out;
+}
+.bant :focus-visible { outline-color: currentColor; }
 
-.skeleton-animate {
-  background: linear-gradient(90deg,
-    rgba(255,255,255,0.03) 25%,
-    rgba(255,255,255,0.07) 50%,
-    rgba(255,255,255,0.03) 75%);
-  background-size: 800px 100%;
-  animation: shimmer 1.2s infinite;
-}
-.skeleton-card {
-  display: flex; min-height: 162px;
-  background: var(--bg-card); border: 1px solid var(--border);
-  border-radius: var(--r-lg); overflow: hidden;
-}
-.skeleton-poster { width: 108px; flex: 0 0 108px; background: rgba(255,255,255,0.04); }
-.skeleton-body { flex: 1; padding: 12px 13px; display: flex; flex-direction: column; gap: 9px; }
-.skeleton-body > span { display: block; background: rgba(255,255,255,0.05); border-radius: 3px; }
-
-/* Poster */
-.poster-img, .poster-fallback { width: 100%; height: 100%; }
-.poster-img { position: relative; }
-.poster-img img {
-  width: 100%; height: 100%; object-fit: cover; display: block;
-  transition: opacity var(--dur-2) var(--ease-out);
-}
-.poster-fallback {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 7px; padding: 10px; color: rgba(255,255,255,0.75);
-}
-.poster-fallback span {
-  font-size: var(--fs-micro); font-weight: 700; text-align: center;
-  line-height: 1.35; word-break: break-word; color: rgba(255,255,255,0.9);
-}
-
-/* ══ KONTROL DİLİ ══════════════════════════════════════════════════════════
-   Dört hiyerarşi katmanı, dört görsel ifade. Kural tek cümlede:
-     dolu   = eylem      (Ara, AI ile Ara, Daha fazla göster)
-     çerçeve= filtre     (Tür, Yıl, Platform, Sırala, Yayında)
-     segment= kapsam     (Dünya | Yerli | Ülke)
-     çıplak = gezinme    (sekmeler)
-   Yükseklik, yarıçap, tipografi ve odak halkası dördünde de aynı. */
-
-.ctl {
-  display: inline-flex; align-items: center; justify-content: space-between;
-  gap: 7px;
-  height: var(--ctl-h); padding: 0 12px;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-md);
-  color: var(--text-muted);
-  font-size: var(--fs-body); font-weight: 500;
-  white-space: nowrap; cursor: pointer;
-  transition: background var(--dur-1) var(--ease-out),
-              border-color var(--dur-1) var(--ease-out),
-              color var(--dur-1) var(--ease-out),
-              transform var(--dur-1) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .ctl:hover { background: var(--surface-hover); color: var(--text); }
-}
-.ctl:active { transform: scale(0.97); }
-.ctl:disabled { opacity: 0.5; cursor: not-allowed; }
-.ctl:disabled:active { transform: none; }
-
-/* Kompakt kontrol — çip. Sana Özel'de platform ve "Yayında" filtreleri için;
-   tam boy kontrol yan yana beşi sığmıyor. */
-.ctl-compact { height: auto; padding: 6px 11px; font-size: var(--fs-meta); }
-.ctl-count { color: var(--text-faint); font-weight: 400; margin-left: 2px; }
-.ctl-on .ctl-count { color: inherit; opacity: 0.75; }
-/* Kontrol içi durum/eksen simgesi metnin mürekkebini taşır ve daralmaz. */
-.ctl-icon, .dd-icon { flex-shrink: 0; }
-/* Simgeli açılır tetikte özet simgeye yaslanır; .ctl'nin space-between'i
-   onu simge ile ok arasında ortaya itiyordu. */
-.dd-icon + .dd-summary { margin-right: auto; }
-/* İki filtre ekseni arasındaki ayırıcı: "Yayında" (var mı) ile platform
-   (hangisi) tek bir liste gibi okunmasın. */
-.filter-sep {
-  width: 1px; align-self: stretch; min-height: 20px;
-  background: var(--border-strong); margin: 0 3px;
-}
-
-/* Aktif filtre SESSİZ bir vurgu taşır: yazı + kenarlık renklenir, zemin dolmaz.
-   Dolgu eylemlere ayrılmıştır; filtre geçicidir, kapsam anahtarını bastırmamalı. */
-.ctl-on {
-  color: var(--accent-ink);
-  border-color: var(--accent);
-  background: var(--surface);
-  font-weight: 700;
-}
-
-/* Eylem — tek dolu kontrol tipi. */
-.btn {
+.bant-ust { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.marka { display: flex; align-items: center; gap: 10px; min-height: var(--dokun); min-width: var(--dokun); }
+.marka-simge { flex: none; }
+.marka-ad { font: 800 29px/1 var(--baslik); }
+/* Sağdaki yuvarlak, düğmenin iç payı kadar dışarı alınır: içerikle aynı kenarda bitsin. */
+.bant-eylem { --pay: 11px; display: flex; align-items: center; gap: 4px; flex: none; margin-right: calc(-1 * var(--pay)); }
+.bant-dugme {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  height: var(--ctl-h); padding: 0 18px;
-  border: 1px solid transparent; border-radius: var(--r-md);
-  background: var(--accent); color: var(--accent-contrast);
-  font-size: var(--fs-body); font-weight: 700;
-  white-space: nowrap; cursor: pointer;
-  transition: filter var(--dur-1) var(--ease-out),
-              transform var(--dur-1) var(--ease-out),
-              opacity var(--dur-1) var(--ease-out);
+  min-width: var(--dokun); min-height: var(--dokun); padding: 0 var(--pay, 8px);
+  border-radius: var(--kose); font-weight: 600;
 }
-@media (hover: hover) and (pointer: fine) { .btn:hover { filter: brightness(1.08); } }
-.btn:active { transform: scale(0.97); }
-.btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn:disabled:active { transform: none; }
 
-/* İkincil eylem — dolu değil ama eylem: nötr yüzey, güçlü mürekkep. */
-.btn-quiet {
-  background: var(--surface); color: var(--text);
-  border-color: var(--border-strong);
-}
-@media (hover: hover) and (pointer: fine) {
-  .btn-quiet:hover { background: var(--surface-hover); filter: none; }
-}
-
-/* Metin düğmesi (Tümü, Temizle, Kod gelmedi mi?) */
-.link-btn {
-  display: inline-flex; align-items: center; gap: 3px;
-  background: none; border: none; border-radius: var(--r-sm);
-  color: var(--text-faint); font-size: var(--fs-meta); font-weight: 600;
-  padding: 4px 2px; cursor: pointer;
-  transition: color var(--dur-1) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) { .link-btn:hover { color: var(--text); } }
-
-/* İkon düğmesi — kontrol yüksekliğinde kare. */
-.icon-btn {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: var(--ctl-h); height: var(--ctl-h); flex-shrink: 0;
-  background: none; border: none; border-radius: var(--r-md);
-  color: var(--text-faint); cursor: pointer;
-  transition: color var(--dur-1) var(--ease-out),
-              background var(--dur-1) var(--ease-out),
-              transform var(--dur-1) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .icon-btn:hover { color: var(--text); background: var(--surface-hover); }
-}
-.icon-btn:active { transform: scale(0.94); }
-
-/* ══ BAŞLIK ════════════════════════════════════════════════════════════════
-   Önce dört banttı: marka / sekmeler+mercek / arama+AI / filtreler. İçerik
-   1440×900'de ancak 195px'ten sonra başlıyordu. Şimdi iki bant: kimlik+gezinme
-   ve tek bir araç rayı. Hiçbir yetenek gizlenmedi, yalnız aynı satıra alındı. */
-.app-header {
-  position: sticky; top: 0; z-index: var(--z-header);
-  /* Ana ekrana eklenmiş (standalone) uygulamada durum çubuğu başlığın üstüne
-     biner; tarayıcı sekmesinde bu değer sıfırdır. */
-  padding-top: env(safe-area-inset-top);
-  background: var(--bg-header);
-  border-bottom: 1px solid var(--border);
-}
-
-.hdr-row {
-  display: flex; align-items: center; gap: 18px;
-  padding: 0 var(--gutter);
-  min-height: 56px;
-}
-
-/* Marka = "yayın sinyali" simgesi + küçük harfli yazı (varyant C, beş temada
-   karşılaştırılarak seçildi). Önceki lacivert blok + Bebas bir ürün etiketi
-   gibi duruyordu ve Bebas başka başlıklarda da kullanıldığı için ayırt edici
-   değildi; yazı artık yalnız markaya ait bir yüzde (Sora).
-   Gradyan bilinçli olarak YALNIZ simgede: yazıya konduğunda koyu ucunda
-   kontrast düşüyordu (eski --logo-grad). Simge metin dışı öğedir (3:1 yeter),
-   yazı her temada katı --text / --accent-ink olarak AA'yı korur. */
-.brand {
-  display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;
-  /* Satır boşluğu sekmeler arası içindir; marka biraz daha nefes alır. */
-  margin-right: 14px;
-  font-family: 'Sora', system-ui, sans-serif;
-  font-size: var(--fs-display); font-weight: 600; line-height: 1;
-  letter-spacing: -0.02em;
-  color: var(--text);
-}
-.brand-mark { flex-shrink: 0; overflow: visible; }
-.brand-from { stop-color: var(--brand-from); }
-.brand-to   { stop-color: var(--brand-to); }
-
-/* Simge hareketi (BrandMark). Açılışta iki tur oynar ve durur; veri yüklenirken
-   (.bm-busy) ve fare markanın üzerindeyken sürekli oynar. Tur sayısı değişince
-   tarayıcı süreyi yeniden hesaplar: yükleme biter bitmez hareket de biter.
-   Durağan hal anahtar karelerin dışında tanımlıdır — hareket kapalıyken de
-   simge eksiksiz görünür. */
-.bm { --bm-n: 2; }
-.bm-busy, .brand:hover .bm { --bm-n: infinite; }
-.bm-still * { animation: none !important; }
-
-.bm-katmanli .bm-l1 { transform: translateX(-7px);   animation: bm-drift1 2.6s ease-in-out var(--bm-n); }
-.bm-katmanli .bm-l2 { transform: translateX(-3.5px); animation: bm-drift2 2.6s ease-in-out var(--bm-n); }
-.bm-katmanli .bm-a1 { opacity: 1;   animation: bm-ripple 2.6s ease-out var(--bm-n); }
-.bm-katmanli .bm-a2 { opacity: 0.6; animation: bm-ripple 2.6s ease-out 0.25s var(--bm-n); }
-.bm-katmanli .bm-a3 { opacity: 0;   animation: bm-ripple-out 2.6s ease-out 0.5s var(--bm-n); }
-@keyframes bm-drift1 { 0%, 100% { transform: translateX(-7px); } 50% { transform: translateX(-4.5px); } }
-@keyframes bm-drift2 { 0%, 100% { transform: translateX(-3.5px); } 50% { transform: translateX(-2.2px); } }
-@keyframes bm-ripple { 0% { opacity: 0.3; } 18% { opacity: 1; } 70%, 100% { opacity: 0.45; } }
-@keyframes bm-ripple-out { 0%, 10% { opacity: 0; } 30% { opacity: 0.55; } 70%, 100% { opacity: 0; } }
-
-.bm-mercek .bm-ring {
-  transform-box: view-box; transform-origin: 32px 32px;
-  animation: bm-spin 4s var(--ease-in-out) var(--bm-n);
-}
-.bm-mercek .bm-glow { opacity: 0.7; animation: bm-breathe 2s ease-in-out var(--bm-n); }
-@keyframes bm-spin { to { transform: rotate(360deg); } }
-@keyframes bm-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 0.95; } }
-
-.bm-metal .bm-sheen { transform: translateX(-46px); animation: bm-sheen 2.8s var(--ease-out) var(--bm-n); }
-@keyframes bm-sheen { 0%, 30% { transform: translateX(-46px); } 100% { transform: translateX(96px); } }
-.brand-tr { font-weight: 700; color: var(--accent-ink); }
-
-/* Gezinme — kutusuz. "Yer" bildirir, kontrol gibi görünmez. */
-.tabs { display: flex; align-items: center; gap: 2px; min-width: 0; }
-.tab {
-  position: relative;
-  display: inline-flex; align-items: center; gap: 7px;
-  background: none; border: none;
-  padding: 6px 12px; border-radius: var(--r-sm);
-  color: var(--text-faint);
-  font-size: var(--fs-h2); font-weight: 500;
-  cursor: pointer; white-space: nowrap;
-  transition: color var(--dur-1) var(--ease-out);
-}
-.tab svg { flex-shrink: 0; opacity: 0.75; }
-@media (hover: hover) and (pointer: fine) {
-  .tab:not(.tab-active):hover { color: var(--text); }
-}
-.tab-active { color: var(--text); font-weight: 700; }
-.tab-active svg { opacity: 1; color: var(--accent-ink); }
-/* Aktif sekmenin altındaki çizgi pseudo-element: kenarlık eklemek satırı
-   piksel kaydırıyordu, bu kaydırmıyor. */
-.tab-active::after {
-  content: ''; position: absolute; left: 12px; right: 12px; bottom: -2px;
-  height: 2px; background: var(--tab-active); border-radius: 2px 2px 0 0;
-}
-
-.hdr-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; flex-shrink: 0; }
-
-/* ── Hesap ─────────────────────────────────────────────────────────────────
-   Kendi kutusu var ama görünümü tema düğmesiyle birebir aynı: başlıkta tek
-   bir düğme dili. */
-.acct { position: relative; display: inline-flex; }
-/* .acct-avatar / .acct-initial kaldırıldı: hesap düğmesi artık başlık rayının
-   ortak dilini konuşuyor (ikon + etiket), profil fotoğrafı taşımıyor. */
-.acct-name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
-.acct-menu {
-  position: absolute; right: 0; top: calc(100% + 8px);
-  width: 240px; z-index: var(--z-menu);
-  background: var(--bg-elevated); border: 1px solid var(--border-strong);
-  border-radius: var(--r-lg); padding: 6px;
-  box-shadow: 0 14px 40px rgba(0,0,0,0.55);
-  transform-origin: top right;
-  animation: popIn var(--dur-2) var(--ease-out) both;
-}
-.acct-head { padding: 8px 10px 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
-.acct-head-name {
-  color: var(--text); font-size: var(--fs-body); font-weight: 700; margin: 0;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.acct-head-mail {
-  color: var(--text-faint); font-size: var(--fs-meta); margin: 4px 0 0;
-  display: flex; align-items: center; gap: 6px;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.acct-item {
-  display: flex; align-items: center; gap: 9px; width: 100%;
-  background: none; border: none; border-radius: var(--r-sm);
-  padding: 9px 10px; color: var(--text-muted);
-  font-size: var(--fs-body); cursor: pointer;
-  transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .acct-item:hover { background: var(--surface-hover); color: var(--text); }
-}
-.acct-item:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
-/* Oturumsuz menüde asıl eylem: listenin geri kalanından ayrışsın. */
-.acct-item-primary { color: var(--accent-ink); font-weight: 600; }
-
-/* Menü bölümleri — hesap ve görünüm aynı menüde ama ayrı bölümlerde.
-   Çizgi yalnız bölümler ARASINDA çıkar; ilk bölümün üstünde çizgi olması
-   menüyü başlıksız bir kutuya çevirirdi. */
-.acct-sec { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 4px; }
-.acct-sec:first-child { border-top: none; margin-top: 0; padding-top: 0; }
-.acct-sec-title {
-  color: var(--text-faint); font-size: var(--fs-micro); font-weight: 700;
-  letter-spacing: 0.06em; text-transform: uppercase;
-  padding: 6px 10px 5px; margin: 0;
-}
-.acct-theme {
-  display: flex; align-items: center; gap: 9px; width: 100%;
-  background: none; border: none; border-radius: var(--r-sm);
-  padding: 7px 10px; color: var(--text-muted);
-  font-size: var(--fs-body); text-align: left; cursor: pointer;
-  transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .acct-theme:hover { background: var(--surface-hover); color: var(--text); }
-}
-.acct-theme:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
-.acct-theme-on { color: var(--text); font-weight: 600; }
-.acct-theme-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Algılanan cihaz, seçeneğin yanında sessizce: bilgi, kontrol değil. */
-.acct-theme-hint { color: var(--text-faint); font-weight: 400; }
-/* Üç nokta temanın kendi paletini taşır — adı okumadan da ayırt edilir. */
-.acct-theme-dots { display: inline-flex; gap: 2px; flex-shrink: 0; }
-.acct-theme-dots > i {
-  width: 9px; height: 9px; border-radius: 50%;
-  border: 1px solid rgba(255,255,255,0.18);
-}
-
-/* ── Araç rayı: kapsam → arama → filtre ────────────────────────────────────
-   Soldan sağa okunuşu "ne arıyorsun → hangi katalog → nasıl daralt": arama
-   her sekmede rayın başında, sabit yerde. */
-/* Üst banttaki marka bloğu bandın tabanına kadar iner; ray sıfır boşlukla
-   başlayınca ilk kontrol bloğun altına yapışıyordu (Sana Özel'de rayda tek
-   kontrol olduğu için bu en çok orada göze batıyordu). */
-.toolbar {
-  display: flex; align-items: center; flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px var(--gutter) 12px;
-}
-.toolbar-filters {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
-  margin-left: auto;
-}
-
-/* Bölmeli anahtar — fiziksel bir anahtar gibi: tek çerçeve, bölmeli, dolu
-   aktif segment. İki örneği var: kapsam merceği (.lens) ve içerik türü
-   anahtarı (.seg). Görsel dil ortak, anlamları ayrı. */
-.lens, .seg {
-  display: inline-flex; align-items: stretch; flex-shrink: 0;
-  height: var(--ctl-h);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  padding: 3px;
-  gap: 2px;
-}
-.lens-option, .seg-option {
-  display: inline-flex; align-items: center; justify-content: center;
-  border: none; background: transparent; border-radius: 7px;
-  color: var(--text-faint);
-  font-size: var(--fs-body); font-weight: 500;
-  padding: 0 13px; cursor: pointer; white-space: nowrap;
-  transition: background var(--dur-1) var(--ease-out),
-              color var(--dur-1) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .lens-option:not([aria-pressed="true"]):hover,
-  .seg-option:not([aria-pressed="true"]):hover { color: var(--text); }
-}
-.lens-option[aria-pressed="true"],
-.seg-option[aria-pressed="true"] {
-  background: var(--bg-elevated);
-  color: var(--text); font-weight: 700;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.45);
-}
-/* Mercek içindeki ülke menüsü segmentin kardeşidir — kendi çerçevesi olmaz. */
-.lens .ctl {
-  height: auto; border: none; background: transparent;
-  border-radius: 7px; padding: 0 11px;
-  font-weight: 500;
-}
-.lens .ctl-on { background: var(--bg-elevated); color: var(--text); font-weight: 700; }
-@media (hover: hover) and (pointer: fine) {
-  .lens .ctl:hover { background: var(--surface-hover); }
-}
-
-/* ══ AÇILIR MENÜ ═══════════════════════════════════════════════════════════ */
-.dd-wrap { position: relative; flex-shrink: 0; display: inline-flex; }
-.dd-summary { overflow: hidden; text-overflow: ellipsis; }
-.dd-chevron {
-  flex-shrink: 0; opacity: 0.6;
-  transition: transform var(--dur-1) var(--ease-out);
-}
-.ctl[aria-expanded="true"] .dd-chevron { transform: rotate(180deg); }
-
-/* Menü body'ye portal edilir ve viewport koordinatlarıyla konumlanır
-   (bkz. Dropdown.jsx'teki "NEDEN PORTAL" notu). Konum satır içi stil olarak
-   gelir; burada yalnız görünüm tanımlanır.
-
-   Zemin --bg-elevated: menü ARKASINDAKİ içeriği örtmek ZORUNDA. Eskiden
-   --bg-card kullanılıyordu; "Cam Efekti" temasında o değer saydam olduğu için
-   menü okunmuyordu. --bg-elevated her temada OPAK olmakla yükümlüdür. */
-.dd-menu {
-  position: fixed; z-index: var(--z-menu);
-  overflow-y: auto; overscroll-behavior: contain;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-lg);
-  box-shadow: 0 14px 40px rgba(0,0,0,0.55), 0 2px 8px rgba(0,0,0,0.4);
-  padding: 5px;
-  /* Köken farkında: menü tetiğinden büyür, ekranın ortasından değil.
-     transform-origin'i Dropdown.jsx hesaplar (üst/alt, sol/sağ). */
-  animation: popIn var(--dur-2) var(--ease-out) both;
-}
-.dd-option {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  width: 100%; text-align: left;
-  background: none; border: none; border-radius: var(--r-sm);
-  color: var(--text-muted);
-  font-size: var(--fs-body);
-  padding: 8px 10px; cursor: pointer; white-space: nowrap;
-  transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .dd-option:hover { background: var(--surface-hover); color: var(--text); }
-}
-.dd-option-sel { color: var(--accent-ink); font-weight: 700; }
-.dd-clear {
-  display: block; width: 100%; text-align: left;
-  background: none; border: none; border-radius: var(--r-sm);
-  color: var(--text-faint); font-size: var(--fs-meta);
-  padding: 7px 10px; margin-bottom: 4px; cursor: pointer;
-  border-bottom: 1px solid var(--border);
-  transition: color var(--dur-1) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) { .dd-clear:hover { color: var(--text); } }
-
-/* ══ ARAMA ═════════════════════════════════════════════════════════════════
-   Arama kutusu artık kendi bandını yemiyor; araç rayında büyüyen bir alan. */
-.search-field {
-  position: relative;
-  display: flex; align-items: center;
-  flex: 1 1 240px; min-width: 180px;
-  height: var(--ctl-h);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-md);
-  transition: border-color var(--dur-1) var(--ease-out);
-}
-.search-field-on { border-color: var(--accent); }
-.search-icon { display: flex; align-items: center; padding: 0 10px; flex-shrink: 0; }
-.search-input {
-  flex: 1; min-width: 0; height: 100%;
-  background: transparent; border: none; outline: none;
-  color: var(--text); font-size: var(--fs-body);
-}
-.search-input::placeholder { color: var(--text-faint); }
-/* type="search" semantiği korunur ama tarayıcının kendi temizle düğmesi
-   gizlenir: bizim X düğmemizle yan yana iki çarpı çıkıyordu. */
-.search-input::-webkit-search-cancel-button,
-.search-input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
-
-.search-menu {
-  position: absolute; top: calc(100% + 6px); left: 0; right: 0;
-  z-index: var(--z-suggest);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-lg);
-  box-shadow: 0 14px 40px rgba(0,0,0,0.55);
-  padding: 5px; overflow: hidden;
-  transform-origin: top center;
-  animation: popIn var(--dur-2) var(--ease-out) both;
-}
-.search-correction {
-  padding: 7px 10px; margin-bottom: 4px;
-  border-bottom: 1px solid var(--border);
-  color: var(--text-faint); font-size: var(--fs-meta); line-height: 1.5;
-}
-.search-correction b { color: var(--text); font-weight: 700; }
-.search-suggest-item {
-  display: flex; align-items: center; gap: 10px;
-  width: 100%; text-align: left;
-  background: none; border: none; border-radius: var(--r-sm);
-  padding: 6px 8px; cursor: pointer; color: var(--text);
-  transition: background var(--dur-1) var(--ease-out);
-}
-/* 2:3 küçük poster. Satır yüksekliğini o belirler (48px) — iki metin satırı
-   da tam bu yüksekliğe oturur. Fallback ikonu ve yazısı bu boyda gürültü. */
-.search-suggest-thumb {
-  flex: 0 0 32px; width: 32px; height: 48px;
-  border-radius: 4px; overflow: hidden;
-  box-shadow: 0 0 0 1px var(--border);
-}
-.search-suggest-thumb .poster-fallback { padding: 0; }
-.search-suggest-thumb .poster-fallback span { display: none; }
-.search-suggest-thumb .poster-fallback svg { width: 14px; height: 14px; }
-.search-suggest-body {
-  display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1;
-}
-.search-suggest-meta {
-  display: flex; align-items: center; gap: 6px; min-width: 0;
-  color: var(--text-faint); font-size: var(--fs-meta);
-  white-space: nowrap; overflow: hidden;
-}
-/* Tür etiketi metin değil rozet: listede göz önce "film mi dizi mi"yi tarar. */
-.search-suggest-type {
-  flex-shrink: 0;
-  font-size: var(--fs-micro); font-weight: 700; letter-spacing: 0.02em;
-  padding: 1px 6px; border-radius: 4px;
-  border: 1px solid var(--border-strong); color: var(--text-muted);
-}
-.search-suggest-score {
-  display: inline-flex; align-items: center; gap: 3px; margin-left: auto;
-  color: var(--accent-ink); font-weight: 600; flex-shrink: 0;
-}
-@media (hover: hover) and (pointer: fine) {
-  .search-suggest-item:hover { background: var(--surface-hover); }
-}
-.search-suggest-main { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.search-suggest-title {
-  min-width: 0;
-  font-size: var(--fs-body); font-weight: 500;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.search-suggest-orig {
-  color: var(--text-faint); font-size: var(--fs-meta);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
-  /* Yer daralınca önce orijinal ad kısalır, yerelleştirilmiş ad değil. */
-  flex-shrink: 3;
-}
-
-/* ══ AI PANELİ ═════════════════════════════════════════════════════════════ */
-.ai-panel {
-  border: 1px solid var(--border-strong);
-  background: var(--bg-card);
-  border-radius: var(--r-lg);
-  padding: 20px;
-  margin-bottom: var(--section-gap);
-}
-.ai-head {
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
-  margin-bottom: 14px;
-}
-.ai-title {
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  color: var(--text); font-size: var(--fs-h1); font-weight: 700;
-  letter-spacing: -0.01em;
-}
-.ai-title svg { color: var(--accent-ink); }
-.ai-sub { color: var(--text-faint); font-size: var(--fs-meta); font-weight: 400; }
-
-.ai-input-wrap {
-  background: var(--bg);
-  border: 1px solid var(--border-strong); border-radius: var(--r-md);
-  padding: 12px 14px;
-  transition: border-color var(--dur-1) var(--ease-out);
-}
-.ai-input-wrap:focus-within { border-color: var(--accent); }
-.ai-input {
-  width: 100%; background: transparent; border: none; outline: none; resize: none;
-  color: var(--text); font-size: var(--fs-body); line-height: 1.6;
-}
-.ai-input::placeholder { color: var(--text-faint); }
-.ai-actions {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  margin-top: 10px;
-}
-.ai-hint {
-  display: inline-flex; align-items: center; gap: 5px;
-  color: var(--text-faint); font-size: var(--fs-meta);
-}
-
-.ai-examples { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
-.ai-example {
-  background: var(--surface);
-  border: 1px solid var(--border-strong); border-radius: var(--r-md);
-  color: var(--text-muted); font-size: var(--fs-meta);
-  padding: 7px 13px; cursor: pointer; text-align: left;
-  transition: background var(--dur-1) var(--ease-out),
-              color var(--dur-1) var(--ease-out),
-              transform var(--dur-1) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .ai-example:hover { background: var(--surface-hover); color: var(--text); }
-}
-.ai-example:active { transform: scale(0.97); }
-
-.ai-explain { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 16px 0 4px; }
-.ai-explain-label { color: var(--text-faint); font-size: var(--fs-meta); }
-.ai-chip {
-  display: inline-flex; align-items: center; gap: 5px;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-sm); padding: 4px 10px;
-  color: var(--text); font-size: var(--fs-meta);
-}
-.ai-chip-k { color: var(--text-faint); }
-.ai-source {
-  padding: 4px 9px; border-radius: var(--r-sm);
-  background: var(--accent); color: var(--accent-contrast);
-  font-size: var(--fs-micro); font-weight: 700;
-}
-.ai-notice, .ai-error {
-  color: var(--text-muted); font-size: var(--fs-body); line-height: 1.65;
-  margin-top: 14px; padding: 10px 13px;
-  background: var(--surface);
-  border: 1px solid var(--border); border-radius: var(--r-md);
-}
-.ai-count { color: var(--text-faint); font-size: var(--fs-meta); margin: 16px 0 12px; }
-
-/* ══ ANA İÇERİK ════════════════════════════════════════════════════════════ */
-/* İçerik kısa olduğunda (AI paneli, boş durum, hata) footer sayfanın ortasında
-   asılı kalıyordu. Kabuk dikey flex: main boşluğu yutar, footer hep dipte. */
-/* 100dvh: telefonda adres çubuğu gizlenip açılırken 100vh değişmez ve sayfanın
-   altı çubuğun arkasında kalırdı; dvh gerçek görünür yüksekliği izler (vh eski
-   tarayıcı için yedek). Yan safe-area: çentikli telefonda yatay tutuşta içerik
-   çentiğin altına girmesin. */
-.app-shell {
-  min-height: 100vh; min-height: 100dvh;
-  display: flex; flex-direction: column;
-  padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
-}
-.app-main { flex: 1; padding: 20px var(--gutter) 72px; }
-
-/* Izgaranın kendi başlığı var: hem "neye bakıyorum" der hem sayacı taşır.
-   Sayaç eskiden filtre çubuğundaydı; oysa o bir kontrol değil, listenin
-   geri bildirimidir — listeyle birlikte durması gerekiyordu. */
-.grid-head {
-  display: flex; align-items: baseline; justify-content: space-between;
-  gap: 14px; margin-bottom: 14px; flex-wrap: wrap;
-}
-.grid-title {
-  font-size: var(--fs-h1); font-weight: 700; color: var(--text);
-  letter-spacing: -0.01em; text-wrap: balance;
-  display: flex; align-items: center; gap: 9px;
-}
-.grid-count { color: var(--text-faint); font-size: var(--fs-meta); white-space: nowrap; }
-
-.grid-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 14px;
-  /* align-items:start ZORUNLU: varsayılan `stretch` ile bir kart açıldığında
-     aynı satırdaki komşular onun boyuna geriliyor ve posterleri 700px'e
-     uzuyordu. Kart yüksekliğini içerik belirler, komşusu değil. */
-  align-items: start;
-}
-
-.section-title {
-  display: flex; align-items: center; gap: 9px;
-  font-size: var(--fs-h1); font-weight: 700; color: var(--text);
-  letter-spacing: -0.01em;
-  margin: 0 0 14px;
-}
-.section-title-gap { margin-top: var(--section-gap); }
-.section-count { color: var(--text-faint); font-size: var(--fs-meta); font-weight: 400; }
-
-.muted-note { color: var(--text-faint); font-size: var(--fs-body); padding: 14px 0; line-height: 1.65; }
-
-/* ══ VİTRİN (HERO SLIDER) ══════════════════════════════════════════════════
-   Sana Özel'in tepesindeki kayan öneri vitrini.
-
-   TASARIM KARARI — neden bölünmüş düzen: görsel hem KIRPILMAYACAK hem de
-   %30 küçülecekti. Backdrop'lar 16:9; 418px yükseklik (597'nin %70'i) oranı
-   bozmadan ancak 743px genişliğe karşılık gelir, kap ise 1392px. Yani görsel
-   tam genişlikte kalamaz — ya kırpılır ya da kabın yarısını başka bir şey
-   doldurur. Metni görselin ÜSTÜNDEN alıp YANINA koymak ikinci yolu seçer.
-
-   Yan fayda: metin artık görselin üstünde durmadığı için okunurluk perdesi
-   (scrim) tümüyle kalktı, sol okun metne binme sorunu da öyle — oklar
-   noktalarla birlikte tek bir gezinme kümesine indi. */
-.hslider { margin-bottom: var(--section-gap); }
-
-/* Taban (dar ekran): yığılmış — görsel üstte, metin altında. Metin görselin
-   üstünde olmadığı için burada da perde gerekmiyor ve dar ekranda içeriğin
-   sabit yüksekliğe sığma zorunluluğu ortadan kalkıyor (önceki 4/3 kutuda
-   269px'lik alana 221px içerik sıkışıyordu). */
-.hslide {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  overflow: hidden;
-}
-.hslide-media {
-  order: -1;                 /* yığılmış düzende görsel üstte */
-  position: relative;
-  aspect-ratio: 16 / 9;      /* kaynakla AYNI oran → kırpma yok */
-  background: var(--bg-elevated);
-  overflow: hidden;
-}
-.hslide-img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.hslide-img-yok { background: linear-gradient(120deg, var(--bg-elevated), var(--bg-card)); }
-
-/* Gövde bir grid: canlı slayt ve görünmez ölçer AYNI hücrede durur, hücre
-   en uzun slayt kadar yüksek. Böylece slayt değişince yükseklik değişmez.
-   gap yalnız iskeletin satırları için (bkz. HeroSkeleton). */
-.hslide-body {
-  display: grid; align-content: center; gap: 9px;
-  padding: 0 clamp(16px, 3vw, 26px) clamp(16px, 3vw, 26px);
-  min-width: 0;
-}
-.hslide-live, .hslide-olcu { grid-area: 1 / 1; min-width: 0; }
-/* Canlı slayt hücrede ÜSTTEN hizalı: ortalansaydı kısa slayt hücre içinde
-   aşağı kayar, her dönüşte metin bloğu yer değiştirirdi. Hücrenin kendisi
-   zaten görselin ortasına hizalı (align-content). */
-.hslide-live { display: flex; flex-direction: column; gap: 9px; align-self: start; }
-.hslide-olcu { display: grid; pointer-events: none; }
-.hslide-olcu > div { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 9px; min-width: 0; }
-.hslide-kick {
-  display: flex; align-items: center; gap: 10px;
-  font-size: var(--fs-micro); letter-spacing: 0.16em; text-transform: uppercase;
-  color: var(--accent-ink);
-}
-.hslide-kick span { color: var(--text-faint); letter-spacing: 0.04em; }
-.hslide-title {
-  margin: 0;
-  font-family: 'Bebas Neue', system-ui, sans-serif;
-  font-size: clamp(26px, 3vw, 40px); line-height: 1.02; letter-spacing: 0.02em;
-  color: var(--text); text-wrap: balance;
-}
-.hslide-desc {
-  font-size: var(--fs-body); line-height: 1.55; color: var(--text-muted);
-  max-width: 52ch;
-  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
-}
-.hslide-row { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 12px; margin-top: 4px; }
-/* Gerekçe satırı (Bana Özel) — gövdenin EN ALTINDA: etiket vurgu renginde,
-   gerekçe sessiz, sıra sayacı sağa yaslı. Üst eyebrow'un yerini alır. */
-.hslide-reason {
-  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px;
-  margin-top: 2px;
-  font-size: var(--fs-meta); line-height: 1.45; color: var(--text-muted);
-}
-.hslide-reason-label {
-  font-size: var(--fs-micro); letter-spacing: 0.16em; text-transform: uppercase;
-  color: var(--accent-ink); white-space: nowrap;
-}
-.hslide-reason-n {
-  margin-left: auto;
-  font-size: var(--fs-micro); letter-spacing: 0.04em; color: var(--text-faint);
-}
-.hslide-score {
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 3px 9px; border-radius: var(--r-sm);
-  border: 1px solid rgba(var(--accent-rgb), 0.38);
-  color: var(--accent-ink); font-size: var(--fs-meta); font-weight: 600;
-}
-.hslide-score svg { color: var(--accent); }
-.hslide-score-max { color: var(--text-faint); font-weight: 400; }
-.hslide-meta { font-size: var(--fs-meta); color: var(--text-faint); }
-
-/* Gezinme kümesi: oklar + noktalar tek satırda. Oklar artık görselin üstünde
-   yüzmüyor — hem metne binme sorunu bitti hem de görselin kompozisyonu
-   kapanmadı. */
-.hslide-nav {
-  display: flex; align-items: center; justify-content: center; gap: 12px;
-  padding-top: 12px;
-}
-.hslide-arrow {
-  width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
-  background: var(--surface); border: 1px solid var(--border-strong);
-  color: var(--text-muted); cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center;
-  transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .hslide-arrow:hover { background: var(--surface-hover); color: var(--text); }
-}
-/* Nokta görsel olarak 8px ama düğmenin KENDİSİ 24×24 (WCAG 2.5.8 taban;
-   dokunmatikte 32 yüksek). Önce görünür kutu 8px'ti ve 32px'lik bir sözde-alan
-   hedef yapıyordu — noktalar 15px aralıkla dizildiği için o alanlar üst üste
-   biniyor, yanlış noktaya basılıyordu. Görünen nokta artık ::before'da,
-   hedef kutunun kendisi; alanlar birbirine girmez. */
-.hslide-dots { display: flex; align-items: center; gap: 2px; }
-.hslide-dot {
-  width: 24px; height: 24px; padding: 0; position: relative;
-  border: none; background: transparent; cursor: pointer;
-  transition: width var(--dur-1) var(--ease-out);
-}
-.hslide-dot::before {
-  content: ''; position: absolute; top: 50%; left: 50%;
-  width: 8px; height: 8px; border-radius: 4px;
-  transform: translate(-50%, -50%);
-  background: var(--surface-hover);
-  transition: width var(--dur-1) var(--ease-out), background var(--dur-1) var(--ease-out);
-}
-.hslide-dot-on { width: 38px; }
-.hslide-dot-on::before { width: 22px; background: var(--accent); }
-@media (pointer: coarse) { .hslide-dot { height: 32px; } }
-
-/* Vitrin iskeleti: veri gelmeden vitrinin yerini tutar. Önce yalnız ızgara
-   iskeleti vardı; vitrin gelince ızgara ~450px aşağı zıplıyordu (CLS 0.96).
-   Aynı sınıfları (.hslide, .hslide-media, .hslide-body) kullanır — geometri
-   gerçek vitrinle birebir, ölçü tutmazsa zıplama geri gelir. */
-.hslide-skeleton .hslide-body > span { display: block; background: rgba(255,255,255,0.05); border-radius: 3px; }
-.hslide-skeleton .hslide-nav > span { width: 34px; height: 34px; }
-
-/* Yığılmış düzende görsel ve metin üst üste eklendiği için blok, önceki
-   bindirmeli düzenden uzun. Özet iki satıra iner — üç satır burada blogu
-   gereksiz uzatıyor, kısaltma bilgi kaybı değil çünkü tam metin detayda. */
-@media (max-width: 899px) {
-  .hslide-desc { -webkit-line-clamp: 2; }
-}
-
-/* Geniş ekran: metin solda, görsel sağda. Görsel kabın %54'ünü alır →
-   1392px'lik kapta 751×422, yani önceki 597px'e göre yükseklikte %29 düşüş,
-   kırpma sıfır.
-
-   Eşik 760px. Daha yüksek bir eşik (900px) yığılmayı erken devreye sokuyor ve
-   820-899px bandında blok 629-664px'e çıkıyordu — yani küçültmeden ÖNCEKİ
-   597px'den bile uzun. Metnin görselden uzun olması sorun değil: görsel
-   `align-self: start` olduğu için satır yüksekliğini metin belirler, görselin
-   altında boşluk kalır. Ölçüldü, o bantta blok ~300px'e iniyor. */
-@media (min-width: 640px) {
-  .hslide {
-    grid-template-columns: minmax(0, 1fr) 54%;
-    gap: 0;
-    align-items: stretch;
-  }
-  /* align-self: start ŞART — varsayılan stretch, görseli satır yüksekliğine
-     esnetip 16:9'u bozar ve kırpmayı geri getirirdi. Böyle kalınca satır
-     yüksekliğini görsel belirler, metin içinde ortalanır. */
-  .hslide-media { order: 0; align-self: start; }
-  .hslide-body { padding: clamp(20px, 2.4vw, 32px); }
-}
-
-/* ══ İÇERİK KARTI ══════════════════════════════════════════════════════════
-   Okuma sırası: poster → başlık+yıl → tek kahraman puan → tür → nerede izlenir.
-   Önce her bilgi kendi çerçeveli rozetindeydi; on rozet aynı ağırlıkta
-   bağırınca hiçbiri okunmuyordu. Artık yalnız platform logotipleri ve "TR
-   yapımı" etiketi çerçeveli — geri kalanı düz metin hiyerarşisi. */
-.cc {
-  /* Dikey flex + `.cc-head { flex: 1 }`: satırdaki en uzun kart yüksekliği
-     belirler, poster o yüksekliği doldurur. Böylece ızgara ne olursa olsun
-     poster duvarı hizalı kalır — kartın altında boş dilim oluşmaz. */
-  display: flex; flex-direction: column; width: 100%; text-align: left;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  backdrop-filter: var(--card-backdrop);
-  -webkit-backdrop-filter: var(--card-backdrop);
-  border-radius: var(--r-lg); overflow: hidden; cursor: pointer;
-  transition: border-color var(--dur-2) var(--ease-out),
-              transform var(--dur-2) var(--ease-out);
-}
-.cc-trend { background: var(--bg-card-trend); border-color: var(--border-trend); }
-@media (hover: hover) and (pointer: fine) {
-  .cc:hover { border-color: var(--hover-border); transform: translateY(-2px); }
-}
-.cc-trendbar { height: 2px; background: var(--trend-bar); flex-shrink: 0; }
-
-/* Açık kart KENDİ KOLONUNDA kalır, ızgarayı yarıp tüm satıra yayılmaz.
-   Bir ara tüm genişliği kaplaması denendi (dar kolonda metne yer açmak için)
-   ama ızgaranın derli toplu düzenini bozuyordu: açılan kart sayfayı yeniden
-   diziyor ve kullanıcının baktığı kart yerinden oynuyordu. Kolon içinde
-   büyümek yerini korur; metin dar ama okunur kalır, yatay şeritler zaten
-   kendi içlerinde kayıyor.
-   NOT: .grid-cards'taki `align-items: start` bunun ön koşulu — onsuz açılan
-   kartın komşuları da onun boyuna gerilir (posterler 700px'e uzuyordu). */
-
-.cc-head { display: flex; flex: 1; min-height: 162px; }
-
-.cc-poster { position: relative; width: 108px; flex: 0 0 108px; background: var(--bg); }
-.cc-rank {
-  position: absolute; top: 6px; left: 6px; z-index: 2;
-  min-width: 26px; padding: 1px 6px 0; border-radius: var(--r-sm);
-  font-family: 'Bebas Neue', system-ui, sans-serif;
-  font-size: 17px; line-height: 1.25; text-align: center; letter-spacing: 0.02em;
-  color: #fff; background: rgba(0,0,0,0.78);
-  border: 1px solid rgba(255,255,255,0.16);
-}
-/* İlk üç sıra markanın vurgusuyla işaretlenir — "en tepedekiler" tek bakışta. */
-.cc-rank-top { background: var(--accent); color: var(--accent-contrast); border-color: transparent; }
-.cc-new {
-  position: absolute; left: 6px; bottom: 6px; z-index: 2;
-  background: var(--ok-ink); color: #0b1a0f;
-  border-radius: 4px; padding: 1px 6px;
-  font-size: var(--fs-micro); font-weight: 700; letter-spacing: 0.04em;
-}
-
-.cc-body {
-  flex: 1; min-width: 0;
-  padding: 12px 13px;
-  display: flex; flex-direction: column; gap: 7px;
-}
-.cc-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-/* Başlık daima iki satırlık yer tutar: tek satırlık başlıklar yüzünden kartlar
-   birbirinden 20px kısa/uzun olmasın — poster duvarının hizası buna bağlı. */
-.cc-title {
-  font-size: var(--fs-h2); font-weight: 700; line-height: 1.28; color: var(--text);
-  letter-spacing: -0.01em; min-height: 2.56em;
-  display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
-  -webkit-box-orient: vertical; overflow: hidden;
-}
-.cc-year { color: var(--text-faint); font-size: var(--fs-meta); flex-shrink: 0; }
-
-/* Tek kahraman puan + iki destekçi. Rozet kutuları kalktı; "taze/çürük"
-   bilgisi rengin kendisinde yaşamaya devam ediyor. */
-.cc-scores { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.cc-imdb {
-  display: inline-flex; align-items: center; gap: 4px;
-  color: var(--accent-ink); font-size: var(--fs-h2); font-weight: 700;
-}
-.cc-imdb-max { color: var(--text-faint); font-size: var(--fs-micro); font-weight: 400; }
-.cc-alt { color: var(--text-faint); font-size: var(--fs-meta); }
-.cc-alt-ok  { color: var(--ok-ink); }
-.cc-alt-bad { color: var(--danger-ink); }
-
-.cc-meta {
-  color: var(--text-muted); font-size: var(--fs-meta); line-height: 1.4;
-  overflow: hidden; text-overflow: ellipsis;
-  display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical;
-}
-.cc-kind { color: var(--text-faint); }
-
-/* Ölçek çubukları genişliğe sınırlı: kart açıldığında tüm ızgarayı kaplayan
-   4px'lik bir çubuk oranı değil, sadece uzunluğu gösteriyordu. */
-.cc-social { display: flex; align-items: center; gap: 7px; max-width: 340px; }
-.cc-bar { flex: 1; height: 3px; background: var(--surface); border-radius: 2px; overflow: hidden; }
-.cc-bar > i { display: block; height: 100%; background: var(--trend-bar); }
-.cc-social-n { color: var(--accent-ink); font-size: var(--fs-meta); font-weight: 700; }
-
-.cc-tags { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: auto; }
-/* Platform logotipi — markanın kendi rengi satır içinden gelir; buradaki
-   zemin bilinmeyen sağlayıcı için nötr yedektir. */
-.cc-plat {
-  background: #3f3f46;
-  border-radius: 4px; padding: 2px 6px;
-  font-size: var(--fs-micro); font-weight: 700; color: #fff; letter-spacing: 0.05em;
-}
-.cc-dur { color: var(--text-faint); font-size: var(--fs-meta); }
-.cc-chevron { margin-left: auto; color: var(--text-faint); display: flex; flex-shrink: 0; }
-
-/* Dokunma hedefi görsel diskten BÜYÜKTÜR. Disk 31px kalır — büyütmek posterdeki
-   yerleşimi ve rozetlerle hizasını bozardı — ama parmak için isabet alanı
-   44×44'e çıkar. Ölçüldü: mobilde bu en sık dokunulan ikincil eylem ve 31px,
-   hem Apple'ın 44pt hem Google'ın 48dp önerisinin altındaydı.
-   ::after görünür hiçbir şey çizmez, yalnız isabet alanını taşır.
-
-   İki kontrol var (kalp + ayraç) ve ikisi de aynı disk dilini konuşur; ayrışma
-   yalnız DOLU durumun renginde: beğeni vurgu rengine, izleme listesi nötr
-   mürekkebe gider. İkisi de vurgu alsaydı kartta hangisinin işaretli olduğu
-   bir bakışta ayrılmazdı. */
-.save-btn {
-  position: relative;
-  display: inline-flex; align-items: center; justify-content: center;
-  padding: 0; border-radius: 50%;
-  background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.22);
-  color: rgba(255,255,255,0.85); cursor: pointer;
-  transition: background var(--dur-1) var(--ease-out),
-              border-color var(--dur-1) var(--ease-out),
-              color var(--dur-1) var(--ease-out),
-              transform var(--dur-1) var(--ease-out);
-}
-.save-btn::after {
-  content: '';
-  position: absolute;
-  top: 50%; left: 50%;
-  width: 44px; height: 44px;
-  transform: translate(-50%, -50%);
-}
-.save-btn:active { transform: scale(0.92); }
-.save-btn:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
-@media (hover: hover) and (pointer: fine) {
-  .save-btn:hover { background: rgba(0,0,0,0.8); color: #fff; }
-}
-/* Seçili durum tek dilde: dolu simge + vurgu rengi. Üç simge birbirinden
-   ŞEKİLLE ayrışır (başparmak / kalp / ayraç), renkle değil — renk yalnız
-   "seçili mi" sorusunu yanıtlar. Üç ayrı renk kullanmak paleti şişirir ve
-   hangisinin işaretli olduğunu okumayı zorlaştırırdı. */
-.save-btn-on {
-  background: rgba(var(--accent-rgb), 0.20);
-  border-color: var(--accent);
-  color: var(--accent-ink);
-}
-
-/* Üçlü grup — yatay, kartın bilgi alanında. Poster üzerinde değil: ölçüldü,
-   3 × 44px hedef 132px ister ve kart posteri masaüstünde 108px. */
-.save-group {
-  display: flex; align-items: center;
-  /* Boşluk 12px: disk 32px + 12px = 44px adım. Daha dar olsaydı komşu
-     düğmelerin 44px isabet alanları ÇAKIŞIR ve kenara basan parmak yanlış
-     kademeyi seçerdi (Beğendim yerine Bayıldım). Ölçüldü: 8px boşlukta
-     çakışma 4px'ti. */
-  gap: 12px;
-  margin-top: 10px;
-}
-/* Grup kart gövdesinde yaşadığı için düğmelerin arası açık: 44px isabet
-   alanları komşuyla çakışmasın, yanlış kademe seçilmesin. */
-.save-group .save-btn::after { width: 44px; height: 44px; }
-
-/* Yerli yapım etiketi — bayrak emoji yerine tipografik rozet. */
-.tr-tag {
-  display: inline-flex; align-items: center;
-  border: 1px solid var(--border-strong);
-  color: var(--text-muted);
-  border-radius: 4px; padding: 1px 6px;
-  font-size: var(--fs-micro); font-weight: 700; letter-spacing: 0.05em; white-space: nowrap;
-}
-
-/* Genişletilmiş detay */
-.cc-detail { border-top: 1px solid var(--border); background: rgba(0,0,0,0.28); cursor: default; }
-.cc-sec { padding: 16px 16px 0; border-top: 1px solid var(--border); }
-.cc-sec:first-child { border-top: none; }
-.cc-sec-end { padding-bottom: 16px; }
-.cc-subsec { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
-.cc-sec-title {
-  color: var(--text-faint); font-size: var(--fs-meta); font-weight: 700;
-  margin: 0 0 10px;
-}
-.cc-desc { color: var(--text-muted); font-size: var(--fs-body); line-height: 1.7; margin: 0; max-width: 68ch; text-wrap: pretty; }
-.cc-desc-alt { color: var(--text-faint); font-size: var(--fs-meta); margin: 0; }
-.cc-trend-reason { color: var(--accent-ink); font-size: var(--fs-body); line-height: 1.6; margin: 0; }
-
-.cc-lead { display: flex; gap: 14px; }
-/* Açık kartta posteri iki kez göstermenin anlamı yok — üstteki özet satırı
-   zaten posteri taşıyor. (Detay overlay'inde üst satır olmadığı için orada
-   poster kalır.) */
-.cc[aria-expanded="true"] .cc-lead-poster { display: none; }
-.cc-lead-poster {
-  width: 116px; height: 174px; flex-shrink: 0;
-  border-radius: var(--r-md); overflow: hidden; background: var(--bg);
-}
-.cc-lead-body { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-
-.cc-plat-full {
-  display: inline-flex; align-items: center; gap: 7px;
-  border-radius: var(--r-sm); padding: 6px 11px;
-  font-size: var(--fs-meta); font-weight: 700; color: #fff;
-}
-.cc-plat-full > b { border-radius: 3px; padding: 1px 5px; font-size: var(--fs-micro); }
-
-/* Yatay şerit — benzer yapımlar, oyuncular, filmografi hep aynı ritimde. */
-.cc-strip { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
-
-.mini-card {
-  display: flex; flex-direction: column; gap: 4px;
-  width: 84px; flex-shrink: 0; padding: 0;
-  background: none; border: none; text-align: left; cursor: pointer;
-  transition: transform var(--dur-1) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .mini-card:hover { transform: translateY(-2px); }
-  .mini-card:hover .mini-poster { border-color: var(--hover-border); }
-}
-.mini-card:active { transform: scale(0.97); }
-.mini-poster {
-  display: flex; align-items: center; justify-content: center;
-  width: 100%; aspect-ratio: 2 / 3; overflow: hidden;
-  background: var(--surface); color: var(--text-faint);
-  border: 1px solid var(--border); border-radius: var(--r-sm);
-  transition: border-color var(--dur-1) var(--ease-out);
-}
-.mini-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.mini-title {
-  color: var(--text); font-size: var(--fs-micro); font-weight: 600; line-height: 1.35;
-  display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
-  -webkit-box-orient: vertical; overflow: hidden;
-}
-.mini-year { color: var(--text-faint); font-size: var(--fs-micro); }
-
-.actor {
-  display: flex; flex-direction: column; align-items: center; gap: 5px;
-  width: 68px; flex-shrink: 0; padding: 0;
-  background: none; border: none; text-align: center;
-  transition: opacity var(--dur-1) var(--ease-out);
-}
-button.actor { cursor: pointer; }
-.actor-dim { opacity: 0.45; }
-.actor-photo {
-  display: flex; align-items: center; justify-content: center;
-  width: 56px; height: 56px; border-radius: 50%; overflow: hidden;
-  border: 2px solid var(--border-strong); background: var(--surface);
-  color: var(--text-faint);
-  transition: border-color var(--dur-1) var(--ease-out);
-}
-.actor-photo-on { border-color: var(--accent); }
-.actor-photo img { width: 100%; height: 100%; object-fit: cover; }
-.actor-name {
-  color: var(--text-muted); font-size: var(--fs-micro); line-height: 1.3;
-  display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
-  -webkit-box-orient: vertical; overflow: hidden;
-}
-.actor-role {
-  color: var(--text-faint); font-size: var(--fs-micro); font-style: italic;
-  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-
-.crit { margin-bottom: 12px; max-width: 520px; }
-.crit-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 5px; }
-.crit-label { color: var(--text-muted); font-size: var(--fs-meta); flex: 1; }
-.crit-value { color: var(--text); font-size: var(--fs-meta); font-weight: 700; }
-.crit-score { color: var(--accent-ink); font-size: var(--fs-meta); font-weight: 700; min-width: 24px; text-align: right; }
-.crit-src { color: var(--text-faint); font-size: var(--fs-micro); margin-top: 4px; display: block; }
-.crit-total {
-  display: flex; align-items: baseline; justify-content: space-between;
-  max-width: 520px;
-  margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--border);
-}
-
-.cc-reviews { display: flex; flex-direction: column; gap: 8px; }
-.review {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--r-md); padding: 11px 13px;
-}
-.review q { color: var(--text-muted); font-size: var(--fs-body); line-height: 1.7; font-style: italic; }
-.review-src { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-.review-src b {
-  background: var(--surface); border-radius: 4px; padding: 2px 7px;
-  font-size: var(--fs-micro); font-weight: 700; color: var(--text-faint);
-}
-.review-src span { color: var(--text-faint); font-size: var(--fs-micro); }
-
-/* ══ MODAL ═════════════════════════════════════════════════════════════════
-   Modal ekranın ortasında kalır ve merkezinden ölçeklenir: bir tetiğe bağlı
-   olmadığı için köken-farkındalık burada geçerli DEĞİL (o kural açılır
-   menülere ait). */
-.modal-scrim {
-  position: fixed; inset: 0; z-index: var(--z-modal);
-  background: rgba(0,0,0,0.75);
-  display: flex; align-items: center; justify-content: center; padding: 20px;
-  animation: fadeIn var(--dur-2) var(--ease-out) both;
-}
-.modal {
-  width: 100%; max-width: 560px; max-height: 88vh; max-height: 88dvh; overflow-y: auto;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-lg);
-  padding: 20px 20px 24px;
-  box-shadow: 0 24px 70px rgba(0,0,0,0.6);
-  transform-origin: center;
-  animation: popIn var(--dur-2) var(--ease-out) both;
-}
-/* Uzun içerikli detay üstten hizalanır; ortalanınca uzun kart taşıyordu. */
-.modal-scrim-top { align-items: flex-start; padding: 24px 16px; overflow-y: auto; }
-.modal-detail { position: relative; max-width: 560px; max-height: none; padding: 20px 0 0; }
-/* Overlay'de ilk bölüm kapat düğmesinden sonra gelir; :first-child sınırı
-   kaldırmadığı için burada açıkça kaldırılır. Son bölüm her zaman alt boşluk alır. */
-.modal-detail > .cc-lead { padding: 0 16px; border-top: none; }
-.modal-detail > .cc-sec:last-child { padding-bottom: 16px; }
-.modal-back { margin: 0 16px 12px; max-width: calc(100% - 80px); }
-.modal-back > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.modal-close { position: absolute; top: 10px; right: 10px; z-index: 2; }
-
-.modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
-.modal-title {
-  display: flex; align-items: center; gap: 9px;
-  color: var(--text); font-size: var(--fs-h1); font-weight: 700;
-  letter-spacing: -0.01em; margin: 0;
-}
-.modal-sub { color: var(--text-faint); font-size: var(--fs-meta); margin: 5px 0 0; }
-
-/* ── Form alanları ─────────────────────────────────────────────────────────
-   Kontrolle aynı yükseklik ve yarıçap; girdi kutusu ayrı bir dil konuşmaz. */
-.field {
-  width: 100%; height: var(--ctl-h); padding: 0 12px;
-  background: var(--surface); border: 1px solid var(--border-strong);
-  border-radius: var(--r-md); color: var(--text);
-  font-size: var(--fs-body); outline: none;
-  transition: border-color var(--dur-1) var(--ease-out);
-}
-.field::placeholder { color: var(--text-faint); }
-.field:focus { border-color: var(--accent); }
-.field-with-icon { position: relative; display: flex; align-items: center; }
-.field-with-icon > svg { position: absolute; left: 12px; color: var(--text-faint); pointer-events: none; }
-.field-with-icon .field { padding-left: 36px; }
-.field-code { height: 52px; text-align: center; letter-spacing: 0.45em; font-size: var(--fs-h1); }
-
-.modal-auth { max-width: 400px; }
-.auth-body { display: flex; flex-direction: column; gap: 11px; }
-.auth-primary { width: 100%; margin-top: 4px; }
-.btn-google { width: 100%; background: #fff; color: #1f1f1f; }
-.auth-sep { position: relative; text-align: center; margin: 2px 0; }
-.auth-sep::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--border); }
-.auth-sep span {
-  position: relative; background: var(--bg-elevated); padding: 0 10px;
-  color: var(--text-faint); font-size: var(--fs-meta);
-}
-.auth-msg {
-  border-radius: var(--r-md); padding: 9px 12px;
-  font-size: var(--fs-meta); line-height: 1.55; margin: 0;
-}
-.auth-msg-error { color: var(--danger-ink); background: var(--danger-surface); border: 1px solid var(--danger-border); }
-.auth-msg-ok    { color: var(--ok-ink); background: rgba(16,185,129,0.10); border: 1px solid rgba(16,185,129,0.28); }
-code { font-size: 0.92em; color: var(--accent-ink); }
-
-/* ── Fragman oynatıcı ─────────────────────────────────────────────────────── */
-.player-scrim {
-  position: fixed; inset: 0; z-index: var(--z-player);
-  background: rgba(0,0,0,0.93);
-  display: flex; align-items: center; justify-content: center; padding: 4vh 16px;
-  animation: fadeIn var(--dur-2) var(--ease-out) both;
-}
-.player { position: relative; width: min(1100px, 96vw); }
-.player-close {
-  position: absolute; top: -16px; right: -16px; z-index: 2;
-  width: 36px; height: 36px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  background: var(--bg-elevated); border: 1px solid var(--border-strong);
-  color: var(--text); cursor: pointer;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.6);
-  transition: transform var(--dur-1) var(--ease-out);
-}
-.player-close:active { transform: scale(0.94); }
-.player-close:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
-.player-frame {
-  width: 100%; aspect-ratio: 16 / 9; max-height: 86vh; max-height: 86dvh;
-  background: #000; border-radius: var(--r-lg); overflow: hidden;
-  border: 1px solid var(--border-strong);
-  box-shadow: 0 24px 80px rgba(0,0,0,0.75);
-}
-.player-frame iframe { width: 100%; height: 100%; border: 0; display: block; }
-.btn-compact { height: 32px; padding: 0 13px; font-size: var(--fs-meta); }
-
-/* ══ EDİTORYAL RAFLAR ══════════════════════════════════════════════════════ */
-.rails-wrap { margin-bottom: var(--section-gap); }
-.rail-section { margin-bottom: var(--section-gap); }
-.rail-header {
-  display: flex; align-items: baseline; justify-content: space-between;
-  gap: 12px; margin-bottom: 12px;
-}
-.rail-heading {
-  font-size: var(--fs-h1); font-weight: 700; color: var(--text);
-  margin: 0; letter-spacing: -0.01em;
-}
-
-.rail-viewport { position: relative; }
-.rail-scroller {
-  display: flex; gap: 12px;
-  overflow-x: auto; overflow-y: hidden;
-  scroll-snap-type: x proximity;
-  scroll-padding-left: 2px;
-  padding-bottom: 6px;
-  /* Kaydırma çubuğu gizlenir: rafın kendi okları ve kenar kırpması zaten
-     "devamı var" sinyalini veriyor. NOT: `scrollbar-width: thin` KULLANILMAZ —
-     Chrome 121+ bu standart özelliği destekler ve ::-webkit-scrollbar stilimizi
-     ezerek raf altına tam genişlikte oklu native çubuk çizer. */
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.rail-scroller::-webkit-scrollbar { display: none; }
-.rail-scroller > * { scroll-snap-align: start; }
-
-.rail-arrow { display: none; }
-@media (hover: hover) and (pointer: fine) {
-  .rail-arrow {
-    display: flex; align-items: center; justify-content: center;
-    position: absolute; top: calc(50% - 22px); transform: translateY(-50%);
-    z-index: 5; width: 34px; height: 34px; border-radius: 50%;
-    border: 1px solid var(--border-strong); background: var(--bg-elevated);
-    color: var(--text); cursor: pointer; opacity: 0;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
-    transition: opacity var(--dur-2) var(--ease-out),
-                border-color var(--dur-1) var(--ease-out);
-  }
-  .rail-viewport:hover .rail-arrow { opacity: 1; }
-  .rail-arrow:hover { border-color: var(--accent); }
-  .rail-arrow:focus-visible { opacity: 1; outline: 2px solid var(--accent-ink); outline-offset: 2px; }
-  .rail-arrow-left  { left: -10px; }
-  .rail-arrow-right { right: -10px; }
-}
-
-.rail-card {
-  flex: 0 0 auto; width: 148px; cursor: pointer; border-radius: var(--r-md);
-  transition: transform var(--dur-2) var(--ease-out);
-  /* Kartlar rafta eşit yüksekliğe uzuyor; sütun düzeni bu boşluğu kullanılabilir
-     kılar ki kaydetme grubu dibe sabitlenebilsin (bkz. .rail-meta). */
-  display: flex; flex-direction: column;
-}
-@media (hover: hover) and (pointer: fine) {
-  .rail-card:hover { transform: translateY(-3px); }
-  .rail-card:hover .rail-poster { border-color: var(--hover-border); }
-}
-.rail-card:active { transform: scale(0.97); }
-.rail-poster {
-  position: relative; width: 100%; aspect-ratio: 2 / 3;
-  border-radius: var(--r-md); overflow: hidden;
-  background: var(--bg-card); border: 1px solid var(--border);
-  transition: border-color var(--dur-2) var(--ease-out);
-}
-.rail-score {
-  position: absolute; left: 5px; bottom: 5px; z-index: 2;
-  display: inline-flex; align-items: center; gap: 4px;
-  background: rgba(0,0,0,0.8); border-radius: var(--r-sm); padding: 2px 7px;
-  font-size: var(--fs-meta); font-weight: 700; color: var(--accent-ink);
-}
-/* HİZA KURALI: başlık bir veya iki satır olabiliyor ve altındaki her şeyi
-   aşağı itiyordu — komşu kartlarda kaydetme grubu 17px kayıyordu. Meta alanı
-   kalan yüksekliği kaplar, grup `margin-top:auto` ile DİBE yaslanır; böylece
-   başlık kaç satır olursa olsun düğmeler aynı hizada durur. */
-.rail-meta { display: flex; flex-direction: column; gap: 2px; padding: 9px 2px 0; flex: 1; }
-.rail-meta .save-group { margin-top: auto; }
-.rail-title {
-  font-size: var(--fs-body); font-weight: 600; color: var(--text); line-height: 1.35;
-  display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
-  -webkit-box-orient: vertical; overflow: hidden;
-}
-.rail-year { font-size: var(--fs-meta); color: var(--text-faint); }
-
-/* ══ ÇIKIŞ ANİMASYONU ══════════════════════════════════════════════════════
-   Kart bir raftan düştüğünde anında yok olmuyor: 420ms boyunca çizilmeye devam
-   edip söner. Önceden kayıt anında başka rafa geçiyordu, kart göz kırpar gibi
-   kayboluyordu ve kullanıcı ne olduğunu göremiyordu.
-
-   Süre useCikisAnimasyonu.js'teki CIKIS_MS ile AYNI olmalı — biri değişirse
-   kart ya animasyon bitmeden kaybolur ya da bittikten sonra donuk bekler. */
-/* İlk %35 tam görünür: kart önce "duruyor", sonra sönüyor. Doğrudan solmaya
-   başlasaydı değişimi yakalamak için yeterli an olmazdı. */
-@keyframes cikis {
-  0%, 35% { opacity: 1; transform: none; }
-  100%    { opacity: 0; transform: scale(0.94) translateY(6px); }
-}
-.rail-card.cikiyor {
-  /* linear, ease-out DEĞİL: ease-out eğrisi opaklığı baştan düşürüyor ve
-     bekleme bittiği anda kart bir çırpıda kayboluyordu (300ms'de %90,
-     450ms'de %9). Sönme boyunca eşit hızlı olsun ki göz takip edebilsin. */
-  animation: cikis 640ms linear forwards;
-  pointer-events: none;   /* çıkarken tıklanamaz: kayıt zaten yok */
-}
-
-/* ══ GERİ AL BİLDİRİMİ ═════════════════════════════════════════════════════
-   Durumlar dışlayıcı olduğu için her dokunuş öncekini siler; bu bildirim o
-   silmenin tek görünür izi ve tek geri dönüş yolu. Ekranın altında, ortada:
-   kartların üstünde durup içeriği örtmesin. */
-.undo-toast {
-  position: fixed;
-  /* Alt safe-area: iPhone ana ekran çubuğunun üstünde durur, altında değil. */
-  left: 50%; bottom: calc(24px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  z-index: var(--z-modal);
-  display: flex; align-items: center; gap: 12px;
-  max-width: min(92vw, 520px);
-  padding: 10px 10px 10px 16px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-lg);
-  box-shadow: 0 8px 28px rgba(0,0,0,0.55);
-  animation: undo-gir 180ms var(--ease-out);
-}
-@keyframes undo-gir {
-  from { opacity: 0; transform: translateX(-50%) translateY(10px); }
-}
-.undo-toast-kapaniyor { animation: undo-cik 200ms var(--ease-out) forwards; }
-@keyframes undo-cik {
-  to { opacity: 0; transform: translateX(-50%) translateY(8px); }
-}
-.undo-toast-msg {
-  font-size: var(--fs-body); color: var(--text);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.undo-toast-btn {
-  display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
-  padding: 7px 12px; border-radius: var(--r-sm);
-  background: var(--accent); border: none; color: var(--accent-contrast);
-  font-size: var(--fs-meta); font-weight: 700; cursor: pointer;
-  transition: filter var(--dur-1) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) { .undo-toast-btn:hover { filter: brightness(1.08); } }
-.undo-toast-x {
-  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-  width: 28px; height: 28px; padding: 0;
-  background: none; border: none; border-radius: 50%;
-  color: var(--text-faint); cursor: pointer;
-}
-/* Kapatma düğmesi küçük görünür ama parmak hedefi 44px (yıldızdaki teknik). */
-.undo-toast-x { position: relative; }
-.undo-toast-x::after {
-  content: ''; position: absolute; top: 50%; left: 50%;
-  width: 44px; height: 44px; transform: translate(-50%, -50%);
-}
-@media (hover: hover) and (pointer: fine) { .undo-toast-x:hover { color: var(--text); } }
-
-@media (max-width: 720px) {
-  /* Telefonda kenarlara yapışır ve mesaj iki satıra kadar sarabilir. */
-  .undo-toast { left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); transform: none; max-width: none; }
-  @keyframes undo-gir { from { opacity: 0; transform: translateY(10px); } }
-  .undo-toast-msg { white-space: normal; }
-}
-
-/* ══ DURUMLAR ══════════════════════════════════════════════════════════════
-   Boş durum arayüzü öğretir: ne olduğunu söyler ve çıkışı gösterir. */
-.empty-state {
-  display: flex; flex-direction: column; align-items: center; gap: 12px;
-  text-align: center; padding: 72px 20px;
-}
-.empty-icon { color: var(--text-faint); opacity: 0.55; }
-.empty-title { font-size: var(--fs-h1); font-weight: 700; color: var(--text); letter-spacing: -0.01em; }
-.empty-sub { font-size: var(--fs-body); color: var(--text-faint); line-height: 1.7; max-width: 46ch; }
-
-.band {
-  display: flex; align-items: center; justify-content: space-between; gap: 14px;
-  border-radius: var(--r-lg); padding: 14px 18px; margin-bottom: 18px;
-  background: var(--surface); border: 1px solid var(--border-strong);
-}
-.band-danger { background: var(--danger-surface); border-color: var(--danger-border); }
-.band-title { color: var(--text); font-size: var(--fs-body); font-weight: 700; margin-bottom: 3px; }
-.band-sub   { color: var(--text-faint); font-size: var(--fs-meta); line-height: 1.55; }
-.band-icon  { color: var(--danger-ink); flex-shrink: 0; }
-.band-row   { display: flex; align-items: flex-start; gap: 11px; min-width: 0; }
-
-.more-wrap { text-align: center; margin-top: var(--section-gap); }
-.more-note { color: var(--text-faint); font-size: var(--fs-meta); margin-top: 10px; }
-
-/* ══ FOOTER ════════════════════════════════════════════════════════════════ */
-.app-footer {
-  border-top: 1px solid var(--border);
-  padding: 26px var(--gutter) calc(34px + env(safe-area-inset-bottom));
-  display: flex; flex-direction: column; gap: 16px;
-  background: var(--bg-header);
-}
-.footer-top { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }
-.footer-brand {
-  font-family: 'Sora', system-ui, sans-serif;
-  font-size: var(--fs-h2); font-weight: 600; letter-spacing: -0.02em; color: var(--text-muted); line-height: 1;
-}
-.footer-src { color: var(--text-faint); font-size: var(--fs-meta); }
-.footer-legal {
-  text-align: center; margin: 0 auto; max-width: 62ch;
-  color: var(--text-faint); font-size: var(--fs-meta); line-height: 1.7;
-  border-top: 1px solid var(--border); padding-top: 18px;
+.cumle {
+  max-width: 23em; margin-top: 14px;
+  font-family: var(--baslik); font-weight: 800; font-size: clamp(38px, 5.2vw, 74px);
+  line-height: max(1.1em, var(--dokun));
   text-wrap: pretty;
 }
-.footer-legal a { color: var(--text-muted); text-decoration: underline; text-underline-offset: 2px; }
-
-/* ══ UYARLAMA ══════════════════════════════════════════════════════════════
-   Yapısal uyarlama: bantlar bölünür, dokunma hedefleri büyür. Tipografi
-   akışkan değil — kullanıcı aynı DPI'da bakıyor, başlığın ekranla birlikte
-   küçülmesi okunurluğu iyileştirmiyor. */
-@media (max-width: 1080px) {
-  .toolbar-filters { margin-left: 0; }
+.sozcuk {
+  max-width: 100%; white-space: normal; line-height: inherit; border-radius: 4px;
+  text-decoration: underline; text-decoration-thickness: 0.065em; text-underline-offset: 0.11em;
+}
+/* Yer varsa sayı ile fiili aynı satırda kalır ("2 yapım seni bekliyor"). */
+:root:not([data-ff="phone"]) .listem-parca { white-space: nowrap; }
+.sozcuk-ekle { color: var(--bant-soluk); text-decoration-style: dotted; }
+.sozcuk[aria-expanded="true"], .sozcuk[aria-pressed="true"] {
+  background: var(--bant-murekkep); color: var(--bant);
+  padding-inline: 0.12em; text-decoration: none;
 }
 
-@media (max-width: 720px) {
-  :root { --gutter: 16px; --section-gap: 24px; --ctl-h: 40px; --fs-h1: 18px; }
-
-  /* Marka + hesap üstte kalır, sekmeler kendi satırına iner ve yatay kayar.
-     Kenardaki solma "devamı var" der. Önceden mercek de bu satırdaydı ve dar
-     ekranda görünür alanın dışına taşarak ERİŞİLEMEZ oluyordu. */
-  .hdr-row { flex-wrap: wrap; gap: 10px; min-height: 0; padding-top: 10px; padding-bottom: 4px; }
-  .tabs {
-    order: 3; width: 100%;
-    overflow-x: auto; scrollbar-width: none; padding-bottom: 6px;
-    /* Hafif solma: taşma olduğunda "devamı var" der, sığdığında son etiketi
-       okunmaz hâle getirmez. */
-    -webkit-mask-image: linear-gradient(90deg, #000 95%, rgba(0,0,0,0.3));
-            mask-image: linear-gradient(90deg, #000 95%, rgba(0,0,0,0.3));
-  }
-  .tabs::-webkit-scrollbar { display: none; }
-  .tab { font-size: var(--fs-body); padding: 8px 10px; }
-  .tab-active::after { bottom: 0; }
-
-  /* Mercek kendi tam genişlikte satırında: üç segment eşit paylaşır. */
-  .lens, .seg { width: 100%; }
-  .lens-option, .seg-option, .lens .ctl { flex: 1; justify-content: center; }
-  .search-field { flex: 1 1 200px; }
-  /* Filtreler tek satırda yatay kayar — iki satıra sarıp 90px yer yemesin. */
-  .toolbar-filters {
-    width: 100%; flex-wrap: nowrap; overflow-x: auto;
-    scrollbar-width: none; padding-bottom: 2px;
-  }
-  .toolbar-filters::-webkit-scrollbar { display: none; }
-
-  .toolbar { gap: 7px; padding-bottom: 10px; }
-  .app-main { padding-top: 14px; }
-  .grid-cards { grid-template-columns: 1fr; }
-  /* Tek kolonda kart çok geniş kalıyor: poster büyür, boşluk azalır. */
-  .cc-poster { width: 124px; flex-basis: 124px; }
-  .cc-head { min-height: 186px; }
-  .cc-tags { margin-top: 12px; }
-  .rail-card { width: 148px; }
-  .band { flex-direction: column; align-items: stretch; }
-  .cc-lead { flex-direction: column; }
-  .cc-lead-poster { width: 104px; height: 156px; }
-
+/* Seçenek düğmesi: bantta bandın, içerikte temanın mürekkebini alır. */
+.secenekler { display: flex; flex-wrap: wrap; gap: 8px; }
+.secenek {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: var(--dokun); padding: 0 14px;
+  border: 1.5px solid var(--text-faint); border-radius: var(--kose);
+  font-weight: 600; line-height: 1.2;
+  transition: background-color var(--kisa), color var(--kisa), transform var(--kisa) var(--yumusak);
+}
+.secenek:active { transform: scale(0.97); }
+.secenek[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
+.secenek-sayi { font-weight: 400; }
+.bant .secenek { border-color: currentColor; }
+.bant .secenek[aria-pressed="true"] {
+  background: var(--bant-murekkep); border-color: var(--bant-murekkep); color: var(--bant);
 }
 
-/* Çok dar ekranda başlık düğmeleri ikona iner; etiket yerine erişilebilir ad
-   ve title devreye girer. */
-@media (max-width: 460px) {
-  .hide-narrow { display: none; }
-  .acct-name { max-width: 0; }
+/* Masaüstünde tepsi içeriğin üstüne açılır: ne içeriği iter ne bandın ölçülen
+   boyunu değiştirir. */
+.tepsi {
+  position: absolute; inset: calc(100% - 1px) 0 auto; /* kesirli bant boyunda arada çizgi kalmasın */
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 26px;
+  max-height: calc(100dvh - var(--bant-simdi) - 12px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 4px var(--kenar) 26px; background: inherit;
+  box-shadow: 0 16px 30px -6px rgba(0,0,0,0.45); clip-path: inset(0 0 -50px); /* gölge banda sızmasın */
+  animation: belir var(--orta) var(--yumusak);
+}
+.tepsi-grup { display: grid; gap: 6px; }
+.tepsi-ad { font-weight: 600; font-size: var(--fs-ikincil); }
+
+/* Masaüstünde kaydırınca tek satır. Akıştaki yeri .bant-yer tutar. */
+.bant[data-dar] { position: fixed; inset: 0 0 auto; height: 56px; padding-block: 0; display: flex; align-items: center; gap: 18px; }
+.bant[data-dar] .bant-ust { display: contents; }
+.bant[data-dar] .marka { order: 1; }
+.bant[data-dar] .marka-ad { display: none; }
+.bant[data-dar] .cumle {
+  order: 2; flex: 1; min-width: 0; max-width: none; margin: 0;
+  font-size: 27px; white-space: nowrap; overflow-x: auto; scrollbar-width: none;
+  /* Sığmayan cümle keskin kesilmez: sağda söner, kaydırılınca sonu payda açılır. */
+  padding-right: 32px; mask-image: linear-gradient(to left, transparent, #000 32px);
+}
+@media (max-width: 1099px) { .bant[data-dar] .genis { display: none; } }
+.bant[data-dar] .cumle :focus-visible { outline-offset: -3px; }
+.bant[data-dar] .sozcuk { white-space: nowrap; }
+/* Başka koşul varken seçilmemiş his tek satırda onlara yer bırakır; odaktayken ya da tepsisi açıkken durur. */
+.bant[data-dar] .bos-his:not(:focus-within, :has([aria-expanded="true"])) { display: none; }
+.bant[data-dar] .bant-eylem { order: 3; }
+.bant[data-dar] .tepsi { padding-top: 12px; }
+
+/* Telefonda bant başparmağın altında durur, dar hâli de altta kalır. */
+[data-ff="phone"] .bant {
+  position: fixed; inset: auto 0 0; height: auto; display: block;
+  padding: 6px 16px calc(14px + env(safe-area-inset-bottom));
+}
+[data-ff="phone"] .marka-ad { font-size: 26px; }
+[data-ff="phone"] .bant-eylem { --pay: 8px; }
+[data-ff="phone"] .genis { display: none; }
+[data-ff="phone"] .cumle { margin-top: 2px; font-size: clamp(24px, min(9vw, 8.5dvh), 36px); }
+[data-ff="phone"] .tepsi {
+  position: static; gap: 14px; --alt: calc(14px + env(safe-area-inset-bottom)); /* liste ekranın kenarına dek kayar */
+  margin: 8px -16px calc(-1 * var(--alt)); padding: 3px 16px var(--alt);
+  max-height: min(40dvh, 350px); box-shadow: none; clip-path: none;
+}
+[data-ff="phone"] .bant[data-dar] { padding-block: 4px calc(4px + env(safe-area-inset-bottom)); }
+.bant-tek { display: flex; align-items: center; gap: 6px; }
+.bant-ozet {
+  flex: 1; min-width: 0; min-height: 48px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 800 23px/1.2 var(--baslik);
 }
 
-/* ══ DOKUNMATİK ÖLÇEĞİ ═════════════════════════════════════════════════════
-   Ölçüt genişlik değil İŞARETÇİ: 32px'lik bir hedef fareyle sorun değil, ama
-   parmakla değil. Bu yüzden kural (pointer: coarse) altında yaşar — fare ve
-   trackpad'de iki bantlı başlığın sıkı yerleşimi olduğu gibi kalır (o yerleşim
-   dört banttan bilinçli olarak indirilmişti).
-
-   Ölçüldü (390px, dokunmatik): sekme 33px, mercek segmenti 32px, filtre
-   kontrolleri 40px — üçü de 44'ün altındaydı. */
-@media (pointer: coarse) {
-  /* Tek yükseklik tüm çubuğu hizalar; token'ı büyütmek arama, AI, filtre ve
-     hesap kontrollerini birlikte taşır. Tek tek büyütmek onları birbirinden
-     kopartırdı. */
-  :root { --ctl-h: 44px; }
-
-  /* iOS Safari 16px'ten küçük yazılı bir girdiye odaklanınca sayfayı
-     yakınlaştırır ve odak çıkınca geri almaz; kullanıcı kaymış bir sayfada
-     kalır. Girdi yazısı dokunmatikte 16px'e çıkar — kontrol 44px olduğu için
-     yer var. Yalnız girdiler: etiket ve menü metni ölçeğinde kalır. */
-  .search-input, .field { font-size: 16px; }
-
-  .tab { min-height: 44px; }
-  /* Altçizgi kutunun değil METNİN altıdır. Kutu 44'e çıkınca içerik ortalandığı
-     için bottom:0 çizgiyi metinden ~14px aşağıda asılı bırakıyordu. */
-  .tab-active::after { bottom: 8px; }
-
-  /* Mercek segmenti çerçevenin İÇİNDE yaşar: çerçeve 44 olunca dolgu ve
-     kenarlık payı düşülüp segment 36'da kalıyor. Çerçeveyi 52'ye çıkarmak
-     onu yanındaki kontrollerle hizasız bırakırdı, o yüzden segment yalnız
-     DİKEYDE 44'e taşınır. Yatayda genişletmek komşu segmentin alanına girip
-     yanlış kapsam seçtirirdi — bu yüzden left/right sabitlenir. */
-  .lens-option, .seg-option, .lens .ctl { position: relative; }
-  .lens-option::after, .seg-option::after, .lens .ctl::after {
-    content: '';
-    position: absolute;
-    left: 0; right: 0;
-    top: 50%; height: 44px;
-    transform: translateY(-50%);
-  }
+/* ── Hesap menüsü ──────────────────────────────────────────────────────────── */
+.acct { position: relative; }
+.acct-harf {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  background: var(--bant-murekkep); color: var(--bant); font-weight: 700;
 }
-
-/* ══ AZALTILMIŞ HAREKET ════════════════════════════════════════════════════
-   Hareket azaltılır, yok edilmez: anlam taşıyan renk/opaklık geçişleri kalır,
-   yer değiştiren ve ölçeklenen her şey durur. */
-@media (prefers-reduced-motion: reduce) {
-  .bm * { animation: none !important; }
-  .ctl, .btn, .btn-quiet, .icon-btn, .link-btn, .tab, .lens-option,
-  .dd-option, .dd-clear, .ai-example, .rail-card, .rail-arrow, .cc,
-  .search-suggest-item, .rail-poster, .search-field {
-    transition-property: color, background-color, border-color, opacity;
-    transition-duration: var(--dur-1);
-  }
-  .ctl:active, .btn:active, .icon-btn:active, .ai-example:active,
-  .rail-card:active, .cc:hover, .rail-card:hover { transform: none; }
-  .dd-menu, .search-menu, .enter, .sheet, .sov,
-  [data-ff="phone"] .modal-detail { animation: fadeIn var(--dur-1) linear both; }
-  .skeleton-animate { animation: none; }
-  .rail-scroller { scroll-behavior: auto; }
-  /* Çıkış ve bildirim: yalnız SÖNÜMLENİR, kaymaz/ölçeklenmez. Animasyonu
-     tümden kapatmak kartı 420ms donuk bekletip aniden yok ederdi — hareketi
-     kaldırmak, geri bildirimi kaldırmak anlamına gelmemeli. */
-  .rail-card.cikiyor { animation: cikisSade 640ms linear forwards; }
-  .undo-toast { animation: fadeIn var(--dur-1) linear; }
-  .undo-toast-kapaniyor { animation: fadeOut var(--dur-1) linear forwards; }
-  .spin { animation-duration: 1.4s; }
+.acct-menu {
+  position: absolute; top: calc(100% + 8px); right: var(--pay);
+  width: min(300px, calc(100vw - 32px)); max-height: calc(100dvh - 90px); overflow-y: auto;
+  padding: 8px; border: 1px solid var(--border-strong); border-radius: var(--kose-buyuk);
+  background: var(--bg-elevated); color: var(--text);
+  box-shadow: 0 14px 40px rgba(0,0,0,0.5);
+  animation: belir var(--kisa) var(--yumusak);
 }
-
-/* ══ TELEFON KABUĞU ════════════════════════════════════════════════════════
-   Ölçüt genişlik DEĞİL, karar: DeviceContext <html data-ff="phone"> yazar
-   (bkz. useFormFactor). Buradaki kurallar yalnız o karar altında yaşar; ortam
-   sorgusunu bir de burada tekrar etmek iki mekanizmayı birbirinden koparırdı.
-   Yapısal farklar (alt çubuk, alt sayfa, tam ekran arama) React'te koşullu
-   çizilir; burada yalnız onların biçimi ve masaüstü kurallarının telefon
-   düzeltmeleri vardır. */
-:root { --bnav-h: 56px; }
-
-[data-ff="phone"] .hdr-row {
-  flex-wrap: nowrap; gap: 10px;
-  min-height: 52px; padding-top: 4px; padding-bottom: 4px;
+.acct-menu :focus-visible { outline-color: var(--accent-ink); outline-offset: -3px; }
+[data-ff="phone"] .acct-menu {
+  top: auto; bottom: calc(100% + 14px);
+  max-height: calc(100dvh - var(--bant-simdi) - 24px - env(safe-area-inset-top));
 }
-[data-ff="phone"] .brand { margin-right: 0; }
-/* Tek satır araç rayı: sarmaz, yatay kayar; çipler kısalmaz. */
-.toolbar-phone {
-  flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
-  padding-top: 4px; padding-bottom: 10px;
+.acct-head { padding: 8px 10px 12px; }
+.acct-head-name { font-weight: 700; }
+.acct-head-mail {
+  display: flex; align-items: center; gap: 6px;
+  color: var(--text-muted); font-size: var(--fs-ikincil); overflow-wrap: anywhere;
 }
-.toolbar-phone::-webkit-scrollbar { display: none; }
-.toolbar-phone > .ctl { flex-shrink: 0; }
-.ctl-trunc { max-width: 38vw; overflow: hidden; text-overflow: ellipsis; }
-
-/* İçerik alt çubuğun arkasına girmez; bildirim çubuğun üstünde durur. */
-[data-ff="phone"] .app-main   { padding-bottom: calc(40px + var(--bnav-h) + env(safe-area-inset-bottom)); }
-[data-ff="phone"] .app-footer { padding-bottom: calc(24px + var(--bnav-h) + env(safe-area-inset-bottom)); }
-[data-ff="phone"] .undo-toast { bottom: calc(12px + var(--bnav-h) + env(safe-area-inset-bottom)); }
-
-/* ── Alt sekme çubuğu ───────────────────────────────────────────────────── */
-.bnav {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-header);
-  display: flex; align-items: stretch;
-  background: var(--bg-header);
-  border-top: 1px solid var(--border);
-  padding: 4px max(6px, env(safe-area-inset-left)) calc(4px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-right));
-}
-.bnav-item {
-  flex: 1; min-width: 0; min-height: var(--bnav-h);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  background: none; border: none; border-radius: var(--r-md);
-  color: var(--text-faint);
-  font-size: var(--fs-micro); font-weight: 600; letter-spacing: 0.01em;
-  cursor: pointer; -webkit-tap-highlight-color: transparent;
-  transition: color var(--dur-1) var(--ease-out), background var(--dur-1) var(--ease-out);
-}
-.bnav-item svg { opacity: 0.8; }
-.bnav-item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bnav-item:active { background: var(--surface); }
-.bnav-item:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
-/* Aktif sekme: metin tam mürekkep, simge vurgu — üst sekmelerle aynı dil. */
-.bnav-item-on { color: var(--text); font-weight: 700; }
-.bnav-item-on svg { color: var(--accent-ink); opacity: 1; }
-
-/* ── Alt sayfa (sheet) ──────────────────────────────────────────────────── */
-.sheet-scrim {
-  position: fixed; inset: 0; z-index: var(--z-modal);
-  background: rgba(0,0,0,0.6);
-  display: flex; align-items: flex-end; justify-content: center;
-  animation: fadeIn var(--dur-2) var(--ease-out) both;
-  touch-action: none;
-}
-.sheet {
-  width: 100%; max-width: 640px;
-  max-height: calc(100dvh - 24px);
-  display: flex; flex-direction: column;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-strong); border-bottom: none;
-  border-radius: var(--r-lg) var(--r-lg) 0 0;
-  box-shadow: 0 -12px 40px rgba(0,0,0,0.5);
-  padding-bottom: env(safe-area-inset-bottom);
-  animation: sheetGir var(--dur-2) var(--ease-out) both;
-  touch-action: auto;
-}
-.sheet-full { height: calc(100dvh - 24px); }
-.sheet-grip { width: 36px; height: 4px; border-radius: 2px; background: var(--border-strong); margin: 8px auto 0; flex-shrink: 0; }
-.sheet-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 6px 10px 8px 16px; border-bottom: 1px solid var(--border); flex-shrink: 0;
-}
-.sheet-title { font-size: var(--fs-h1); font-weight: 700; color: var(--text); letter-spacing: -0.01em; margin: 0; }
-.sheet-body {
-  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  padding: 14px 16px 8px;
-}
-.sheet-foot {
+.acct-sec { padding-top: 6px; margin-top: 6px; border-top: 1px solid var(--border-strong); }
+.acct-sec-title { padding: 6px 10px 2px; color: var(--text-muted); font-size: var(--fs-ikincil); }
+.acct-item {
   display: flex; align-items: center; gap: 10px;
-  padding: 10px 16px 12px; border-top: 1px solid var(--border); flex-shrink: 0;
-  background: var(--bg-elevated);
+  width: 100%; min-height: var(--dokun); padding: 0 10px; border-radius: var(--kose);
 }
-.sheet-foot .btn { flex: 1; }
-.sheet-foot .btn-quiet { flex: 0 0 auto; }
-.sheet-count { opacity: 0.8; font-weight: 600; }
-
-/* Filtre bölümleri — çipler kontrol dilini (.ctl) konuşur, ek sınıf yok. */
-.fsec { margin-bottom: 20px; }
-.fsec-title {
-  color: var(--text-faint); font-size: var(--fs-micro); font-weight: 700;
-  letter-spacing: 0.06em; text-transform: uppercase; margin: 0 0 8px;
+.acct-item[aria-pressed="true"] { font-weight: 700; }
+.acct-item-primary { background: var(--accent); color: var(--accent-contrast); font-weight: 700; }
+.acct-item-ad { flex: 1; }
+.acct-theme-dots { display: flex; gap: 3px; }
+.acct-theme-dots i { width: 13px; height: 13px; border-radius: 50%; border: 1px solid var(--border-strong); }
+.anahtar {
+  position: relative; flex: none; width: 42px; height: 24px; border-radius: 12px;
+  border: 1.5px solid var(--text-faint); transition: background-color var(--kisa);
 }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chips .ctl { justify-content: center; }
+.anahtar::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 15px; height: 15px; border-radius: 50%;
+  background: var(--text); transition: transform var(--orta) var(--yumusak);
+}
+[aria-checked="true"] > .anahtar { background: var(--accent); border-color: var(--accent); }
+[aria-checked="true"] > .anahtar::after { background: var(--accent-contrast); transform: translateX(18px); }
 
-/* ── Detay penceresi telefonda alt sayfa ────────────────────────────────── */
-[data-ff="phone"] .modal-scrim-top { padding: 24px 0 0; align-items: flex-end; }
+/* ══ DÜĞMELER ═════════════════════════════════════════════════════════════════ */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: var(--dokun); padding: 8px 18px; line-height: 1.3;
+  border: 1.5px solid transparent; border-radius: var(--kose);
+  background: var(--accent); color: var(--accent-contrast); font-weight: 700;
+  transition: transform var(--kisa) var(--yumusak), background-color var(--kisa);
+}
+:is(.btn, .bant-dugme, .icon-btn, .kaydet-dugme):active:not(:disabled) { transform: scale(0.97); }
+:is(.bant-dugme, .icon-btn, .kaydet-dugme) { transition: transform var(--kisa) var(--yumusak); }
+.btn-quiet { background: var(--surface); border-color: var(--border-strong); color: var(--text); font-weight: 600; }
+.btn-google { background: #fff; color: #1f1f1f; }
+.link-btn {
+  display: inline-flex; align-items: center; gap: 4px; min-height: var(--dokun);
+  color: var(--text-muted); font-weight: 600; text-decoration: underline; text-underline-offset: 3px;
+}
+.icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: var(--dokun); height: var(--dokun); border-radius: var(--kose); color: var(--text-muted);
+}
+
+/* ══ KART ═════════════════════════════════════════════════════════════════════ */
+.kartlar { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 28px 16px; }
+.kartlar.program { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1099px) { .kartlar { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px 12px; } }
+@media (max-width: 719px)  { .kartlar, .kartlar.program { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+[data-ff="phone"] .kartlar { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 10px; }
+
+.kart { display: flex; flex-direction: column; min-width: 0; }
+.kart-ac { display: flex; flex-direction: column; flex: 1; gap: 9px; width: 100%; border-radius: var(--kose); }
+.kart-afis {
+  position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; overflow: hidden;
+  border-radius: var(--kose); background: var(--bg-card); box-shadow: 0 0 0 1px var(--border);
+  transition: box-shadow var(--orta) var(--yumusak), transform var(--kisa) var(--yumusak);
+}
+.kart-ac:active .kart-afis { transform: scale(0.98); }
+.kart-yazi { display: flex; flex-direction: column; gap: 1px; width: 100%; line-height: 1.35; }
+.kart-ad {
+  font-weight: 700;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.kart-kunye, .kart-platform, .kart-neden { font-size: var(--fs-ikincil); color: var(--text-muted); }
+/* Platform bilgisi sonradan gelir; satırı baştan ayrılır ki kart uzamasın. */
+.kart-platform { min-height: 1.35em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kart-neden { color: var(--text); margin-top: 3px; }
+.kart-ozet { display: none; }
+.kart-sira, .kart-kayit {
+  position: absolute; display: grid; place-items: center;
+  min-width: 28px; height: 28px; background: var(--bg-elevated); color: var(--text);
+}
+.kart-sira { left: 0; bottom: 0; padding: 0 7px; border-top-right-radius: var(--kose); font: 800 21px/1 var(--baslik); }
+.kart-kayit { right: 0; top: 0; border-bottom-left-radius: var(--kose); color: var(--accent-ink); }
+[data-ff="phone"] .kart-ad { font-size: 15px; }
+[data-ff="phone"] :is(.kart-kunye, .kart-platform, .kart-neden) { font-size: var(--fs-kucuk); }
+
+/* Telefonda programın ilki tam satırdır: 1 + 9 kart üç sütunu tam doldurur. */
+[data-ff="phone"] .program > .kart:first-child { grid-column: 1 / -1; }
+[data-ff="phone"] .program > .kart:first-child > .kart-ac { flex-direction: row; gap: 14px; }
+[data-ff="phone"] .program > .kart:first-child .kart-afis { width: 40%; flex: none; align-self: flex-start; }
+[data-ff="phone"] .program > .kart:first-child .kart-yazi { flex: 1; min-width: 0; gap: 3px; }
+[data-ff="phone"] .program > .kart:first-child .kart-ad { padding-top: 3px; font: 800 27px/1.1 var(--baslik); -webkit-line-clamp: 3; }
+[data-ff="phone"] .program > .kart:first-child :is(.kart-kunye, .kart-platform, .kart-neden) { font-size: var(--fs-ikincil); }
+[data-ff="phone"] .program > .kart:first-child .kart-ozet {
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+  margin-top: 4px; font-size: var(--fs-ikincil); color: var(--text-muted);
+}
+
+/* Simge 44 px'lik düğmenin ortasında durur; ilki yazıyla aynı kenardan başlasın. */
+.kaydet { display: flex; margin: 4px 0 0 -13px; }
+.kaydet-dugme {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  flex: 0 1 var(--dokun); min-width: 0; height: var(--dokun);
+  border-radius: var(--kose); color: var(--text-muted);
+}
+.kaydet-dugme[aria-pressed="true"] { color: var(--accent-ink); }
+.kaydet-yazili { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; }
+.kaydet-yazili .kaydet-dugme { border: 1.5px solid var(--border-strong); color: var(--text); font-weight: 600; font-size: var(--fs-ikincil); }
+.kaydet-yazili .kaydet-dugme[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
+[data-ff="phone"] .kaydet-yazili { grid-template-columns: 1fr 1fr; }
+
+.poster-img, .poster-fallback { display: flex; width: 100%; height: 100%; }
+.poster-img img { width: 100%; height: 100%; object-fit: cover; transition: opacity var(--orta) var(--yumusak); }
+.poster-fallback {
+  flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 10px;
+  color: #fff; font-size: var(--fs-kucuk); font-weight: 700; line-height: 1.3; text-align: center; overflow-wrap: anywhere;
+}
+
+.iskelet .kart-afis { background: var(--surface-hover); box-shadow: none; animation: nabiz 1.4s ease-in-out infinite; }
+.iskelet .kart-yazi { gap: 8px; min-height: 92px; }
+.iskelet .kart-yazi i { height: 13px; border-radius: 3px; background: var(--surface-hover); }
+.iskelet .kart-yazi i:nth-child(2) { width: 70%; }
+.iskelet .kart-yazi i:nth-child(3) { width: 45%; }
+.program .iskelet .kart-yazi { min-height: 112px; }
+
+/* ══ KEŞİF VE LİSTEM ══════════════════════════════════════════════════════════ */
+.izgara { margin-top: 48px; }
+.baslik-ana + .yalniz-okuyucu + .izgara { margin-top: 0; }
+.bas { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 18px; }
+.daha { display: flex; min-width: 230px; margin: 34px auto 0; }
+.bos { display: grid; justify-items: start; gap: 16px; padding-block: 8px 40px; max-width: 60ch; }
+.bos .baslik-ana { margin-bottom: 0; }
+/* Bant hissin rengindeyken temanın vurgusu ikinci bir güçlü renk olurdu. */
+.bos .btn { background: var(--text); color: var(--bg); text-align: left; text-wrap: balance; }
+.muted-note { color: var(--text-muted); max-width: 65ch; margin-bottom: 20px; }
+.suzgec { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-bottom: 28px; }
+/* Telefonda süzgeç ve sıralama tek satırda kalır, sığmayanı kenara dek kayar. */
+[data-ff="phone"] :is(.suzgec, .bas) .secenekler {
+  flex-wrap: nowrap; width: calc(100% + 32px); margin: -3px -16px; padding: 3px 16px;
+  overflow-x: auto; scrollbar-width: none;
+}
+[data-ff="phone"] :is(.suzgec, .bas) .secenek { flex: none; padding-inline: 11px; font-size: 15px; }
+.geri { margin-bottom: 18px; }
+.band {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px;
+  margin-block: 18px; padding: 14px 18px; border-radius: var(--kose-buyuk);
+}
+.band-danger { background: var(--danger-surface); border: 1px solid var(--danger-border); }
+.band-title { font-weight: 700; }
+.band-sub { color: var(--text-muted); font-size: var(--fs-ikincil); }
+
+.rail-section { margin-top: 28px; }
+.suzgec ~ .rail-section:first-of-type { margin-top: 0; }
+.rail-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--dokun); margin-bottom: 8px; }
+.rail-viewport { position: relative; }
+.rail-scroller {
+  display: flex; gap: 14px; margin-inline: -14px; padding: 4px 14px 6px;
+  overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-left: 14px; scrollbar-width: none;
+}
+[data-ff="phone"] .rail-scroller { margin-inline: -16px; padding-inline: 16px; scroll-padding-left: 16px; }
+.kart-raf { flex: none; width: 170px; scroll-snap-align: start; }
+[data-ff="phone"] .kart-raf { width: 134px; }
+.rail-arrow { display: none; }
+
+/* İlk %35 tam görünür: kart önce durur, sonra söner. Süre useCikisAnimasyonu'ndaki
+   CIKIS_MS ile aynı olmalı. */
+@keyframes cikis     { 0%, 35% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(0.94) translateY(6px); } }
+@keyframes cikisSade { 0%, 35% { opacity: 1; } 100% { opacity: 0; } }
+.cikiyor { animation: cikis 640ms linear forwards; pointer-events: none; }
+
+/* ══ ARAMA KATMANI ════════════════════════════════════════════════════════════ */
+.arama {
+  position: fixed; inset: 0; z-index: var(--z-modal); display: flex; flex-direction: column;
+  padding-top: env(safe-area-inset-top); background: var(--bg);
+  animation: belir var(--kisa) var(--yumusak);
+}
+.arama-ust {
+  display: flex; align-items: center; gap: 8px; flex: none; width: 100%; max-width: 852px;
+  margin-inline: auto; padding: 14px 76px 10px 24px; /* kutu, geri düğmesi dışarıda kalarak sütunla hizalanır */
+}
+.arama-govde { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 24px calc(32px + env(safe-area-inset-bottom)); }
+[data-ff="phone"] .arama-ust { padding: 8px 12px; }
+[data-ff="phone"] .arama-govde { padding-inline: 16px; }
+.arama-sutun { max-width: 700px; margin-inline: auto; }
+@media (max-width: 851px) { .arama-ust { padding-right: 24px; } .arama .arama-sutun { max-width: none; } }
+.search-field {
+  display: flex; align-items: center; flex: 1; min-width: 0; height: 52px;
+  border: 1.5px solid var(--text-faint); border-radius: var(--kose);
+}
+:is(.search-field:focus-within, .ai-input:focus, .field:focus) { border-color: var(--accent-ink); box-shadow: 0 0 0 1.5px var(--accent-ink); }
+.search-icon { display: flex; padding: 0 10px 0 14px; color: var(--text-muted); }
+.search-input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: 0; font-size: 18px; }
+.search-input::placeholder, .field::placeholder { color: var(--text-faint); }
+.search-input::-webkit-search-cancel-button { display: none; }
+.search-correction { margin-bottom: 8px; color: var(--text-muted); font-size: var(--fs-ikincil); }
+
+.tarif-satiri {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; margin-bottom: 14px; padding: 8px 14px;
+  border: 1.5px solid var(--border-strong); border-radius: var(--kose); background: var(--surface);
+}
+.tarif-satiri > svg { flex: none; color: var(--accent-ink); }
+.tarif-satiri > span { display: grid; min-width: 0; }
+.tarif-metin { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-ikincil); }
+.ornek { min-height: var(--dokun); padding: 9px 14px; border: 1.5px solid var(--border-strong); border-radius: var(--kose); line-height: 1.3; }
+
+.search-suggest-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 8px; border-radius: var(--kose); }
+.search-suggest-thumb { flex: none; width: 40px; height: 60px; overflow: hidden; border-radius: 4px; }
+.search-suggest-thumb .poster-fallback { padding: 0; }
+.search-suggest-thumb .poster-fallback span { display: none; }
+.search-suggest-body { flex: 1; min-width: 0; }
+.search-suggest-main { display: flex; align-items: baseline; gap: 8px; }
+.search-suggest-title, .search-suggest-orig { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-suggest-title { font-weight: 700; }
+/* Yer daralınca önce özgün ad kısalır. */
+.search-suggest-orig { flex-shrink: 3; color: var(--text-muted); font-size: var(--fs-ikincil); }
+.search-suggest-meta { display: flex; justify-content: space-between; gap: 10px; color: var(--text-muted); font-size: var(--fs-ikincil); }
+.search-suggest-score { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+
+.ai-panel { max-width: 1320px; margin-inline: auto; }
+.ai-input-wrap { display: flex; align-items: flex-end; gap: 10px; max-width: 700px; margin-inline: auto; }
+.ai-input {
+  flex: 1; min-width: 0; padding: 10px 14px; resize: none; background: none; outline: 0;
+  border: 1.5px solid var(--text-faint); border-radius: var(--kose); font-size: 17px; line-height: 1.45;
+}
+.ai-notice, .ai-explain, .sayi { max-width: 700px; margin: 14px auto 0; color: var(--text-muted); }
+.sayi { margin-bottom: 18px; }
+
+/* ══ MODAL, AYRINTI, GİRİŞ ════════════════════════════════════════════════════ */
+.modal-scrim {
+  position: fixed; inset: 0; z-index: var(--z-modal); padding: 20px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0,0,0,0.75); animation: belir var(--orta) var(--yumusak);
+}
+.modal {
+  width: 100%; max-width: 420px; max-height: 88dvh; overflow-y: auto; padding: 20px;
+  background: var(--bg-elevated); border: 1px solid var(--border-strong); border-radius: var(--kose-buyuk);
+  animation: buyu var(--orta) var(--yumusak);
+}
+.modal-scrim-top { align-items: flex-start; overflow-y: auto; padding-block: 28px; }
+.modal-detail { position: relative; max-width: 660px; max-height: none; padding: 22px 0; }
+.modal-close { position: absolute; top: 10px; right: 10px; z-index: 2; }
+.modal-back { max-width: calc(100% - 90px); margin: 0 20px 16px; }
+.modal-back > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.modal-title { font: 800 30px/1.05 var(--baslik); }
+.modal-detail .modal-title { font-size: 38px; padding-right: 40px; }
+[data-ff="phone"] .modal-scrim-top { padding: 24px 0 0; }
 [data-ff="phone"] .modal-detail {
-  max-width: none; min-height: calc(100dvh - 24px);
-  border-radius: var(--r-lg) var(--r-lg) 0 0; border-bottom: none;
-  padding-bottom: calc(16px + env(safe-area-inset-bottom));
-  animation: sheetGir var(--dur-2) var(--ease-out) both;
+  min-height: calc(100dvh - 24px); padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  border-width: 1px 0 0; border-radius: var(--kose-buyuk) var(--kose-buyuk) 0 0;
+  animation-name: yuksel;
 }
-[data-ff="phone"] .modal-detail > .cc-sec:last-child { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
-/* Kapat düğmesi içerikle birlikte kaymaz: uzun detayda hep köşede. */
+/* Uzun ayrıntıda kapat düğmesi köşede kalır. */
 [data-ff="phone"] .modal-close {
   position: sticky; top: 8px; float: right; margin: 0 8px -44px 0;
   background: var(--bg-elevated); border: 1px solid var(--border-strong);
 }
+[data-ff="phone"] .modal-detail .modal-title { font-size: 31px; }
 
-/* ── Tam ekran arama ────────────────────────────────────────────────────── */
-.sov {
-  position: fixed; inset: 0; z-index: var(--z-modal);
-  display: flex; flex-direction: column;
-  background: var(--bg);
-  padding-top: env(safe-area-inset-top);
-  animation: fadeIn var(--dur-1) var(--ease-out) both;
+.cc-sec { padding: 0 20px; margin-top: 24px; }
+.cc-lead { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 18px; margin-top: 0; }
+[data-ff="phone"] .cc-lead { grid-template-columns: 112px minmax(0, 1fr); gap: 14px; }
+[data-ff="phone"] .cc-sec { padding-inline: 16px; }
+.cc-lead-poster { aspect-ratio: 2 / 3; overflow: hidden; align-self: start; border-radius: var(--kose); }
+.cc-lead-body { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; min-width: 0; }
+.cc-lead > .kaydet { grid-column: 1 / -1; }
+.ayrinti-kunye { display: grid; color: var(--text-muted); }
+.ayrinti-kunye b { color: var(--text); }
+.cc-subsec { margin-top: 18px; }
+.cc-sec-title { margin-bottom: 10px; font-size: 17px; font-weight: 700; }
+.cc-desc { color: var(--text); max-width: 65ch; text-wrap: pretty; }
+.cc-desc-alt, .cc-trend-reason { color: var(--text-muted); font-size: var(--fs-ikincil); }
+.cc-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.cc-plat-full { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: var(--kose); font-weight: 600; }
+.cc-plat-full > b { padding: 1px 6px; border-radius: 4px; font-size: var(--fs-kucuk); }
+.cc-strip { display: flex; gap: 12px; padding: 3px 3px 8px; margin: -3px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.mini-card { display: flex; flex-direction: column; flex: none; gap: 3px; width: 92px; font-size: var(--fs-kucuk); line-height: 1.3; }
+.mini-poster {
+  display: grid; place-items: center; width: 100%; aspect-ratio: 2 / 3; margin-bottom: 3px; overflow: hidden;
+  border-radius: 6px; background: var(--surface); color: var(--text-muted);
 }
-.sov-head {
-  display: flex; align-items: center; gap: 6px;
-  padding: 8px var(--gutter); border-bottom: 1px solid var(--border);
-  background: var(--bg-header); flex-shrink: 0;
+.mini-poster img, .actor-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mini-title, .actor-name { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mini-year, .actor-role { color: var(--text-muted); }
+.actor { display: flex; flex-direction: column; align-items: center; flex: none; gap: 3px; width: 82px; font-size: var(--fs-kucuk); line-height: 1.3; text-align: center; }
+.actor-dim { opacity: 0.6; }
+.actor-photo {
+  display: grid; place-items: center; width: 62px; height: 62px; overflow: hidden; border-radius: 50%;
+  border: 2px solid var(--border-strong); background: var(--surface); color: var(--text-muted);
 }
-.sov-head .search-field { flex: 1 1 auto; min-width: 0; }
-.sov-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px var(--gutter) calc(16px + env(safe-area-inset-bottom)); }
-.sov-list { display: flex; flex-direction: column; gap: 2px; }
-.sov-list .search-suggest-item { padding-top: 10px; padding-bottom: 10px; }
-.sov-hint { color: var(--text-faint); font-size: var(--fs-body); line-height: 1.65; text-align: center; padding: 32px 12px; }
+.actor-photo-on { border-color: var(--accent); }
+.actor-role { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-reviews { display: grid; gap: 10px; }
+.review { padding: 13px 15px; border-radius: var(--kose); background: var(--surface); }
+.review-src { display: flex; flex-wrap: wrap; gap: 0 10px; margin-top: 6px; color: var(--text-muted); font-size: var(--fs-ikincil); }
+
+.auth-body { display: flex; flex-direction: column; gap: 12px; }
+.field {
+  width: 100%; height: var(--dokun); padding: 0 12px; border: 1.5px solid var(--text-faint);
+  border-radius: var(--kose); background: none; outline: 0;
+}
+.ad-soyad { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.field-with-icon { position: relative; }
+.field-with-icon > svg { position: absolute; left: 13px; top: 14px; color: var(--text-muted); }
+.field-with-icon .field { padding-left: 38px; }
+.field-code { height: 54px; text-align: center; letter-spacing: 0.4em; font-size: 22px; }
+.auth-sep { display: flex; align-items: center; gap: 12px; color: var(--text-muted); font-size: var(--fs-ikincil); }
+.auth-sep::before, .auth-sep::after { content: ''; flex: 1; border-top: 1px solid var(--border-strong); }
+.auth-msg { padding: 10px 12px; border-radius: var(--kose); font-size: var(--fs-ikincil); }
+.auth-msg-error { color: var(--danger-ink); background: var(--danger-surface); }
+.auth-msg-ok { color: var(--ok-ink); background: rgba(16,185,129,0.10); }
+
+.player-scrim {
+  position: fixed; inset: 0; z-index: var(--z-oynatici); display: grid; place-items: center; padding: 56px 16px;
+  background: rgba(0,0,0,0.93); animation: belir var(--orta) var(--yumusak);
+}
+.player { position: relative; width: min(1100px, 100%); }
+.player-close {
+  position: absolute; bottom: calc(100% + 6px); right: 0; display: grid; place-items: center;
+  width: var(--dokun); height: var(--dokun); border-radius: 50%; background: var(--bg-elevated); color: var(--text);
+}
+.player-frame { aspect-ratio: 16 / 9; max-height: 80dvh; width: 100%; overflow: hidden; border-radius: var(--kose); background: #000; }
+.player-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+
+/* ══ GERİ AL BİLDİRİMİ ════════════════════════════════════════════════════════ */
+.undo-toast {
+  position: fixed; left: 0; right: 0; bottom: 24px; z-index: var(--z-bildirim);
+  display: flex; align-items: center; gap: 10px; width: fit-content; max-width: min(calc(100vw - 24px), 560px);
+  margin-inline: auto; padding: 6px 6px 6px 16px;
+  border-radius: var(--kose-buyuk); background: var(--text); color: var(--bg);
+  box-shadow: 0 8px 28px rgba(0,0,0,0.5); animation: yuksel var(--orta) var(--yumusak);
+}
+/* Telefonda bandın üstünde durur, bant daralınca onunla iner. */
+[data-ff="phone"] .undo-toast { bottom: calc(var(--bant-simdi) + 12px); }
+[data-ff="phone"] body:has(.arama, .modal-scrim) .undo-toast { bottom: calc(12px + env(safe-area-inset-bottom)); }
+.undo-toast-kapaniyor { opacity: 0; transition: opacity 200ms; }
+.undo-toast-msg { min-width: 0; line-height: 1.3; }
+.undo-toast-btn, .undo-toast-x { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; min-height: var(--dokun); min-width: var(--dokun); }
+.undo-toast-btn { padding: 0 8px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.undo-toast :focus-visible { outline-color: currentColor; outline-offset: -3px; }
+
+/* ══ ALT BİLGİ ════════════════════════════════════════════════════════════════ */
+.alt-bilgi {
+  display: grid; gap: 8px; padding: 28px var(--kenar) 32px;
+  background: var(--bg-header); color: var(--text-muted); font-size: var(--fs-ikincil);
+}
+.alt-bilgi p { max-width: 75ch; text-wrap: pretty; }
+.alt-bilgi a { color: var(--text); text-underline-offset: 3px; padding-block: 14px; }
+.alt-bilgi-ad { font: 800 23px/1 var(--baslik); color: var(--text); }
+
+/* ══ FARE ═════════════════════════════════════════════════════════════════════ */
+@media (hover: hover) and (pointer: fine) {
+  :is(.secenek, .btn-quiet, .icon-btn, .ornek, .tarif-satiri, .search-suggest-item, .acct-item, .kaydet-dugme):hover:not([aria-pressed="true"], .acct-item-primary) { background-color: var(--surface-hover); color: var(--text); }
+  :is(.btn, .acct-item-primary):not(.btn-quiet, .btn-google, :disabled):hover { box-shadow: 0 0 0 2px var(--hover-border); }
+  /* Genel kuraldan sonra durur: banttaki seçenek içeriğin açık mürekkebini almasın. */
+  .bant :is(.sozcuk, .secenek, .bant-dugme):hover:not([aria-pressed="true"], [aria-expanded="true"]) { background: var(--bant-ustunde); color: var(--bant-murekkep); }
+  .kart-ac:hover .kart-afis { box-shadow: 0 0 0 2px var(--hover-border); }
+  .rail-arrow {
+    position: absolute; top: 88px; z-index: 5; display: grid; place-items: center;
+    width: var(--dokun); height: var(--dokun); border-radius: 50%; opacity: 0;
+    background: var(--bg-elevated); border: 1px solid var(--border-strong);
+    transition: opacity var(--orta) var(--yumusak);
+  }
+  .rail-viewport:hover .rail-arrow { opacity: 1; }
+  .rail-arrow-left { left: -14px; }
+  .rail-arrow-right { right: -14px; }
+}
+
+/* ══ AZALTILMIŞ HAREKET ═══════════════════════════════════════════════════════
+   Yer değiştirme ve ölçek durur, anlam taşıyan sönme kalır. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-property: opacity, color, background-color !important; }
+  .modal, .undo-toast, [data-ff="phone"] .modal-detail { animation-name: belir; }
+  .iskelet .kart-afis { animation: none; }
+  .cikiyor { animation-name: cikisSade; }
+  :is(.btn, .secenek, .bant-dugme, .icon-btn, .kaydet-dugme):active,
+  .kart-ac:active .kart-afis { transform: none !important; }
+}

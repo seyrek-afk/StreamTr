@@ -1,20 +1,14 @@
 import { useState, useEffect } from 'react'
-import { Star, User, Film } from 'lucide-react'
+import { User, Film } from 'lucide-react'
 import PosterImg from './PosterImg.jsx'
 import SaveControls from './SaveControls.jsx'
 import TrailerEmbed from './TrailerEmbed.jsx'
 import { ALL_PLATFORMS } from '../constants/index.js'
 import { isValidTmdbRef, isValidTmdbId, mapTrProviders } from '../lib/tmdb.js'
-import { badgeInk } from '../lib/cards.js'
+import { badgeInk, puanMetni } from '../lib/cards.js'
 
-// Yapım detayı — kart açılınca, vitrinde "Detaya bak"ta, raf kartında ve
-// mini kartlardan açılan overlay'de AYNI içerik. Önce overlay ayrı, daha
-// sade bir kopyaydı; vitrinden açılan detay karttakinden eksik kalıyordu.
-//
-// variant="card"    → kartın altına açılır; başlık/puan zaten kartın üst satırında.
-// variant="overlay" → modal içinde; üst satır olmadığı için başlık, puanlar ve
-//                     kaydetme grubu burada çizilir. Eksik alanlar (mini kartlar
-//                     yalnız id/başlık/yıl/poster taşır) TMDB yanıtından tamamlanır.
+// Yapım ayrıntısı. Öğe karttan, raftan ya da ayrıntının içindeki mini karttan
+// gelir; mini kart yalnız kimlik/başlık/yıl/afiş taşır, eksiği TMDB tamamlar.
 
 // Rozet çözümlemesi küresel + yerli tüm sağlayıcıları kapsar; aksi halde
 // puhutv/TOD gibi yerli platformlar gri "PUH" fallback'ine düşerdi.
@@ -23,36 +17,11 @@ const PLAT_MAP = Object.fromEntries(ALL_PLATFORMS.map(p => [p.id, p]))
 const TMDB_KEY = import.meta.env.VITE_TMDB_KEY
 const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/
 
-// ── Puan satırı ───────────────────────────────────────────────────────────────
-// Bir kahraman, iki destekçi. Önce üç puan da emoji + çerçeveli rozetti ve
-// eşit ağırlıkta bağırıyordu. IMDB puanı kartın en büyük ikinci tipografik
-// öğesi oldu; RT ve Letterboxd düz metne indi. "Taze/çürük" bilgisi kutuda
-// değil, sayının renginde yaşamaya devam ediyor.
-export function ScoreLine({ imdb, rt, lb }) {
-  if (!imdb && !rt && !lb) return null
-  return (
-    <div className="cc-scores">
-      {imdb && (
-        <span className="cc-imdb tnum">
-          <Star size={14} fill="currentColor" aria-hidden="true" />
-          {imdb}<span className="cc-imdb-max">/10</span>
-        </span>
-      )}
-      {rt && (
-        <span className={`cc-alt tnum ${rt >= 60 ? 'cc-alt-ok' : 'cc-alt-bad'}`} title="Rotten Tomatoes">
-          RT %{rt}
-        </span>
-      )}
-      {lb && <span className="cc-alt tnum" title="Letterboxd">LB {lb}</span>}
-    </div>
-  )
-}
-
 // ── Mini Kart (benzer yapım / yönetmen / oyuncu filmoğrafisi) ─────────────────
 function MiniCard({ item, onClick }) {
   const [imgErr, setImgErr] = useState(false)
   return (
-    <button className="mini-card" onClick={e => { e.stopPropagation(); onClick(item) }}>
+    <button className="mini-card" onClick={() => onClick(item)}>
       <span className="mini-poster">
         {item.posterPath && !imgErr
           ? <img
@@ -78,7 +47,7 @@ function ActorCard({ actor, onClick, isActive }) {
   return (
     <Tag
       className={`actor${isActive === false ? ' actor-dim' : ''}`}
-      onClick={isClickable ? (e) => { e.stopPropagation(); onClick(actor) } : undefined}
+      onClick={isClickable ? () => onClick(actor) : undefined}
       aria-pressed={isClickable ? isActive === true : undefined}
     >
       <span className={`actor-photo${isActive ? ' actor-photo-on' : ''}`}>
@@ -106,27 +75,12 @@ function ReviewCard({ review }) {
   )
 }
 
-// ── Kriter Çubuğu ─────────────────────────────────────────────────────────────
-function CriteriaBar({ criterion }) {
-  return (
-    <div className="crit">
-      <div className="crit-head">
-        <span className="crit-label">{criterion.label}</span>
-        <span className="crit-value tnum">{criterion.value}</span>
-        <span className="crit-score tnum">{criterion.score}</span>
-      </div>
-      <div className="cc-bar"><i style={{ width: `${criterion.score}%` }} /></div>
-      <span className="crit-src">Kaynak: {criterion.source}</span>
-    </div>
-  )
-}
-
 // ── Yatay Scroll Bölümü (MiniCard'lar) ────────────────────────────────────────
 function MiniSection({ title, items, loading, onMiniClick }) {
   if (!loading && (!items || items.length === 0)) return null
   return (
     <div className="cc-sec">
-      <p className="cc-sec-title">{title}</p>
+      <h3 className="cc-sec-title">{title}</h3>
       {loading && (!items || items.length === 0) && <span className="cc-desc-alt">Yükleniyor…</span>}
       {items && items.length > 0 && (
         <div className="cc-strip">
@@ -143,13 +97,9 @@ const dolu = (v) => v !== undefined && v !== null && v !== '' && !(Array.isArray
 const sec = (kendi, tmdb) => (dolu(kendi) ? kendi : tmdb)
 
 // ── Ana Bileşen ───────────────────────────────────────────────────────────────
-// open=false iken hiçbir şey çizmez ama bağlı kalır: kart kapanıp yeniden
-// açıldığında çekilmiş veri korunur, istekler tekrarlanmaz.
-export default function DetailBody({ item, open = true, variant = 'card', onMiniClick }) {
-  const overlay = variant === 'overlay'
-
+export default function DetailBody({ item, onMiniClick, onDurum }) {
   // ── TMDB ID çözümleme ────────────────────────────────────────────────────────
-  // Kart/vitrin/raf öğeleri _tmdbId/_mediaType, mini/arama öğeleri tmdbId/mediaType
+  // Kart öğeleri _tmdbId/_mediaType, mini/arama öğeleri tmdbId/mediaType
   // taşır. İkisi de yoksa (mock veri) başlıkla aranır.
   const initialId   = item._tmdbId    ?? item.tmdbId    ?? null
   const initialType = item._mediaType ?? item.mediaType ?? null
@@ -210,14 +160,12 @@ export default function DetailBody({ item, open = true, variant = 'card', onMini
     releaseDate:   sec(item.releaseDate,   base.releaseDate),
   }
 
-  // Overlay'de kimlik hiç doğrulanamıyorsa ya da ana istek düştüyse kullanıcıya söylenir.
-  const loadFailed = overlay && (
-    richError || !TMDB_KEY || (effectiveTmdbId != null && !validRef)
-  )
+  // Kimlik hiç doğrulanamıyorsa ya da ana istek düştüyse kullanıcıya söylenir.
+  const loadFailed = richError || !TMDB_KEY || (effectiveTmdbId != null && !validRef)
 
   // ── Effect A: Mock item için TMDB ID çözümleme ────────────────────────────────
   useEffect(() => {
-    if (tmdbResolveFetched || !open || !TMDB_KEY) return
+    if (tmdbResolveFetched || !TMDB_KEY) return
     if (initialId != null) { setTmdbResolveFetched(true); return }
     setTmdbResolveFetched(true)
     const q = encodeURIComponent((item.originalTitle || item.title || '').slice(0, 100))
@@ -239,11 +187,11 @@ export default function DetailBody({ item, open = true, variant = 'card', onMini
     return () => ctrl.abort()
     // NOT: tmdbResolveFetched bağımlılıkta DEĞİL — efekt içinde set edildiğinden,
     // bağımlılık olsaydı kendi fetch'ini iptal edip yeniden çalışmayı engellerdi.
-  }, [open, initialId, item.title, item.originalTitle])
+  }, [initialId, item.title, item.originalTitle])
 
   // ── Effect B: Zengin detay (temel bilgi + credits + recommendations) ──────────
   useEffect(() => {
-    if (!open || richFetched || !validRef || !TMDB_KEY) return
+    if (richFetched || !validRef || !TMDB_KEY) return
     if (isSearchItem) return
     setRichFetched(true)
     setRichLoading(true)
@@ -300,11 +248,11 @@ export default function DetailBody({ item, open = true, variant = 'card', onMini
     return () => ctrl.abort()
     // NOT: richFetched bağımlılıkta DEĞİL (efekt içinde set ediliyor) — aksi halde
     // bayrak true olunca cleanup tetiklenip uçuştaki fetch iptal olur, detay hiç gelmezdi.
-  }, [open, effectiveTmdbId, effectiveMediaType, isSearchItem])
+  }, [effectiveTmdbId, effectiveMediaType, isSearchItem])
 
   // ── Effect C: Watch providers ─────────────────────────────────────────────────
   useEffect(() => {
-    if (!open || !validRef || !TMDB_KEY) return
+    if (!validRef || !TMDB_KEY) return
     if (watchPlatforms !== null) return
     const ctrl = new AbortController()
     fetch(
@@ -317,11 +265,11 @@ export default function DetailBody({ item, open = true, variant = 'card', onMini
       })
       .catch(e => { if (e.name !== 'AbortError') setWatchPlatforms([]) })
     return () => ctrl.abort()
-  }, [open, effectiveTmdbId, effectiveMediaType, watchPlatforms])
+  }, [effectiveTmdbId, effectiveMediaType, watchPlatforms])
 
   // ── Effect D: Trailer ─────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!open || trailerFetched || !validRef || !TMDB_KEY) return
+    if (trailerFetched || !validRef || !TMDB_KEY) return
     setTrailerFetched(true)
     const ctrl = new AbortController()
     // Fragmanlar çoğunlukla en-US altında listelenir; tr-TR boş döner
@@ -338,11 +286,11 @@ export default function DetailBody({ item, open = true, variant = 'card', onMini
       .catch(() => {})
     return () => ctrl.abort()
     // NOT: trailerFetched bağımlılıkta DEĞİL — kendi fetch'ini iptal etmesini önler.
-  }, [open, effectiveTmdbId, effectiveMediaType])
+  }, [effectiveTmdbId, effectiveMediaType])
 
   // ── Effect E: Yönetmenin diğer yapımları ─────────────────────────────────────
   useEffect(() => {
-    if (!open || directorWorksFetched || !isValidTmdbId(director?.id) || !TMDB_KEY) return
+    if (directorWorksFetched || !isValidTmdbId(director?.id) || !TMDB_KEY) return
     setDirectorWorksFetched(true)
     const ctrl = new AbortController()
     const endpoint = (effectiveMediaType === 'tv' || item.type === 'dizi')
@@ -367,7 +315,7 @@ export default function DetailBody({ item, open = true, variant = 'card', onMini
       .catch(e => { if (e.name !== 'AbortError') setDirectorWorks([]) })
     return () => ctrl.abort()
     // NOT: directorWorksFetched bağımlılıkta DEĞİL — kendi fetch'ini iptal etmesini önler.
-  }, [open, director, effectiveTmdbId, effectiveMediaType, item.type])
+  }, [director, effectiveTmdbId, effectiveMediaType, item.type])
 
   // ── Oyuncu filmografi çek ─────────────────────────────────────────────────────
   const fetchActorFilmo = (personId) => {
@@ -400,40 +348,33 @@ export default function DetailBody({ item, open = true, variant = 'card', onMini
     if (next) fetchActorFilmo(next)
   }
 
-  if (!open) return null
-
   const hasCast     = Array.isArray(cast) && cast.length > 0
   const hasReviews  = Array.isArray(reviews) && reviews.length > 0
-  // Zengin bölümler isTrend bayrağına değil verinin varlığına bakar —
-  // böylece aynı yapı tüm sekmelerde (trend, listeler, öneriler) ortaktır.
-  const hasCriteria = Array.isArray(item.popularityCriteria) && item.popularityCriteria.length > 0
 
-  // Overlay üst satırı: kartın özet satırının karşılığı. Tür + yıl + süre tek
-  // satırda düz metin — kartla aynı gerekçe.
   const kindWord = item.type
     ? (item.type === 'film' ? 'Film' : 'Dizi')
     : (effectiveMediaType === 'movie' ? 'Film' : effectiveMediaType === 'tv' ? 'Dizi' : null)
-  const metaWords = [kindWord, ...info.genres.slice(0, 2), info.year, info.duration && `${info.duration} dk`].filter(Boolean)
+  const kunye = [kindWord, info.year, info.duration && `${info.duration} dk`].filter(Boolean).join(', ')
+  const turler  = info.genres.slice(0, 3).join(', ')
+  const puan    = puanMetni(info.imdbScore)
 
-  const sections = (
+  return (
     <>
       <div className="cc-sec cc-lead">
         <div className="cc-lead-poster">
-          <PosterImg path={info.posterPath} title={info.title} size={overlay ? 'w342' : undefined} />
+          <PosterImg path={info.posterPath} title={info.title} size="w342" />
         </div>
         <div className="cc-lead-body">
-          {overlay && (
-            <>
-              <h3 className="modal-title" style={{ paddingRight: 32 }}>{info.title}</h3>
-              <ScoreLine imdb={info.imdbScore} rt={item.rottenTomatoesScore} lb={item.letterboxdScore} />
-              {metaWords.length > 0 && <p className="cc-meta">{metaWords.join(' · ')}</p>}
-              {item.isYerli && <span className="tr-tag">TR YAPIMI</span>}
-            </>
-          )}
+          <h2 className="modal-title">{info.title}</h2>
+          <p className="ayrinti-kunye tnum">
+            {puan && <b>TMDB {puan}</b>}
+            {kunye && <span>{kunye}</span>}
+            {turler && <span>{turler}</span>}
+          </p>
           {loadFailed && <p className="cc-desc-alt" style={{ color: 'var(--danger-ink)' }}>Detay yüklenemedi.</p>}
           {info.description
             ? <p className="cc-desc">{info.description}</p>
-            : (overlay && richLoading && <span className="cc-desc-alt">Yükleniyor…</span>)}
+            : (richLoading && <span className="cc-desc-alt">Yükleniyor…</span>)}
           {item.trendReason && <p className="cc-trend-reason">{item.trendReason}</p>}
           {info.originalTitle && info.originalTitle !== info.title && (
             <p className="cc-desc-alt">Orijinal adı: {info.originalTitle}</p>
@@ -443,20 +384,14 @@ export default function DetailBody({ item, open = true, variant = 'card', onMini
               Yayın tarihi: {new Date(info.releaseDate).toLocaleDateString('tr-TR', { year: 'numeric', month: 'long', day: 'numeric' })}
             </p>
           )}
-          {overlay ? (
-            <div className="cc-tags">
-              <TrailerEmbed trailerKey={trailerKey} compact />
-              <SaveControls item={item} size={18} />
-            </div>
-          ) : (
-            <TrailerEmbed trailerKey={trailerKey} />
-          )}
+          <TrailerEmbed trailerKey={trailerKey} />
         </div>
+        <SaveControls item={item} yazili onDurum={onDurum} />
       </div>
 
       {validRef && (
         <div className="cc-sec">
-          <p className="cc-sec-title">Türkiye'de izle</p>
+          <h3 className="cc-sec-title">Türkiye'de izle</h3>
           {watchPlatforms === null && <span className="cc-desc-alt">Yükleniyor…</span>}
           {watchPlatforms !== null && watchPlatforms.length > 0 && (
             <div className="cc-tags">
@@ -480,17 +415,6 @@ export default function DetailBody({ item, open = true, variant = 'card', onMini
         </div>
       )}
 
-      {hasCriteria && (
-        <div className="cc-sec">
-          <p className="cc-sec-title">Popülerlik kriterleri</p>
-          {item.popularityCriteria.map(c => <CriteriaBar key={c.label} criterion={c} />)}
-          <div className="crit-total">
-            <span className="cc-desc-alt">Bileşik sosyal skor</span>
-            <span className="cc-imdb tnum">{item.socialScore}<span className="cc-imdb-max">/100</span></span>
-          </div>
-        </div>
-      )}
-
       <MiniSection
         title="Benzer yapımlar"
         items={similarItems}
@@ -500,7 +424,7 @@ export default function DetailBody({ item, open = true, variant = 'card', onMini
 
       {director && (
         <MiniSection
-          title={`${director.name} — diğer yapımları`}
+          title={`${director.name}: diğer yapımları`}
           items={directorWorks}
           loading={directorWorks === null}
           onMiniClick={onMiniClick}
@@ -509,7 +433,7 @@ export default function DetailBody({ item, open = true, variant = 'card', onMini
 
       {hasCast && (
         <div className="cc-sec">
-          <p className="cc-sec-title">Oyuncular</p>
+          <h3 className="cc-sec-title">Oyuncular</h3>
           <div className="cc-strip">
             {cast.slice(0, 8).map((actor, i) => (
               <ActorCard
@@ -527,7 +451,7 @@ export default function DetailBody({ item, open = true, variant = 'card', onMini
             const loading     = actorFilmoLoading[activeActorId]
             return (
               <div className="cc-subsec">
-                <p className="cc-sec-title">{activeActor?.name} — filmografisi</p>
+                <h3 className="cc-sec-title">{activeActor?.name}: filmografisi</h3>
                 {loading && <span className="cc-desc-alt">Yükleniyor…</span>}
                 {filmo && filmo.length > 0 && (
                   <div className="cc-strip">
@@ -542,18 +466,13 @@ export default function DetailBody({ item, open = true, variant = 'card', onMini
       )}
 
       {hasReviews && (
-        <div className="cc-sec cc-sec-end">
-          <p className="cc-sec-title">Öne çıkan yorumlar</p>
+        <div className="cc-sec">
+          <h3 className="cc-sec-title">Öne çıkan yorumlar</h3>
           <div className="cc-reviews">
             {reviews.slice(0, 3).map((review, i) => <ReviewCard key={i} review={review} />)}
           </div>
         </div>
       )}
-
-      {!hasCast && !hasReviews && !validRef && <div style={{ height: 14 }} />}
     </>
   )
-
-  if (overlay) return sections
-  return <div className="cc-detail" onClick={e => e.stopPropagation()}>{sections}</div>
 }

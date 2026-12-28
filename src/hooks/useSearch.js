@@ -2,6 +2,9 @@ import { useState, useRef, useCallback } from 'react'
 import {
   mergeSearchResults, rankSearchResults, typoVariants,
 } from '../lib/searchMatch.js'
+import { GENRE_MAP } from '../lib/cards.js'
+import { isValidTmdbRef } from '../lib/tmdb.js'
+import { okunmazBaslik } from '../lib/latinBaslik.js'
 
 const TMDB_BASE = 'https://api.themoviedb.org/3'
 const API_KEY   = import.meta.env.VITE_TMDB_KEY
@@ -45,24 +48,8 @@ async function smartSearch(query, signal) {
   return { items: [], correctedFrom: null }
 }
 
-function estimateRT(avg) {
-  if (!avg) return null
-  return Math.min(99, Math.max(20, Math.round(avg * 9.8 + 1)))
-}
-function estimateLB(avg) {
-  if (!avg) return null
-  return Number((avg * 0.47 + 0.08).toFixed(2))
-}
-
-const TMDB_GENRES = {
-  28: 'Aksiyon', 12: 'Macera', 16: 'Animasyon', 35: 'Komedi', 80: 'Suç',
-  99: 'Belgesel', 18: 'Dram', 10751: 'Aile', 14: 'Fantezi', 36: 'Tarih',
-  27: 'Korku', 10402: 'Müzik', 9648: 'Gizem', 10749: 'Romantik',
-  878: 'Bilim Kurgu', 53: 'Gerilim', 10752: 'Savaş', 37: 'Western',
-  10759: 'Aksiyon & Macera', 10762: 'Çocuk', 10763: 'Haber',
-  10764: 'Gerçeklik', 10765: 'Bilim Kurgu & Fantezi',
-  10766: 'Pembe Dizi', 10767: 'Talk Show', 10768: 'Savaş & Politika',
-}
+// İki dil zaten istenmiş olduğundan okunmaz başlığın İngilizcesi elde hazırdır.
+const okunurBaslik = (tr, en) => (okunmazBaslik(tr) && en && !okunmazBaslik(en) ? en : tr)
 
 function toMiniItem(r) {
   const isMovie = r.media_type === 'movie' || r.title !== undefined
@@ -91,9 +78,7 @@ function tmdbToCard(tmdb, mediaType) {
     originalTitle: isMovie ? tmdb.original_title : tmdb.original_name,
     year: (isMovie ? tmdb.release_date : tmdb.first_air_date)?.slice(0, 4),
     imdbScore: voteAvg ? Number(voteAvg.toFixed(1)) : null,
-    rottenTomatoesScore: estimateRT(voteAvg),
-    letterboxdScore: estimateLB(voteAvg),
-    genres: (tmdb.genres || []).map(g => TMDB_GENRES[g.id] || g.name),
+    genres: (tmdb.genres || []).map(g => GENRE_MAP[g.id] || g.name),
     platforms: [],
     posterPath: tmdb.poster_path,
     description: tmdb.overview,
@@ -135,7 +120,16 @@ export function useSearch() {
   const lastPickRef    = useRef(null)
 
   // ── Yazarken TMDB'den öneri getir ────────────────────────────────────────────
+  // Yeni yazım, yüklenmekte olan ayrıntıdan vazgeçmektir; geç gelen yanıt
+  // yazılanı silip pencere açmasın.
+  const ayrintidanVazgec = useCallback(() => {
+    abortDetailRef.current?.abort()
+    abortDetailRef.current = null
+    setDetailLoading(false)
+  }, [])
+
   const handleQueryChange = useCallback((val) => {
+    ayrintidanVazgec()
     setQuery(val)
     setSelectedItem(null)
     setDetailError(null)
@@ -171,7 +165,7 @@ export function useSearch() {
         setSuggesting(false)
       }
     }, 300)
-  }, [])
+  }, [ayrintidanVazgec])
 
   // ── Öneri seçilince TMDB'den detay getir ─────────────────────────────────────
   const selectSuggestion = useCallback(async (suggestion) => {
@@ -197,6 +191,7 @@ export function useSearch() {
 
     try {
       const { id, mediaType } = suggestion
+      if (!isValidTmdbRef(id, mediaType)) throw new Error('Geçersiz TMDB kimliği')
       // tr-TR: Türkçe özet + oyuncular + benzer yapımlar.
       // en-US: fragman ve yorumlar (TMDB'de tr-TR çoğunlukla boş döner).
       const [main, extra] = await Promise.all([
@@ -209,14 +204,16 @@ export function useSearch() {
           { signal: controller.signal }
         ).then(r => (r.ok ? r.json() : {})).catch(() => ({})),
       ])
+      if (controller.signal.aborted) return
       const merged = { ...main, videos: extra.videos || main.videos, reviews: extra.reviews || main.reviews }
-      setSelectedItem(tmdbToCard(merged, mediaType))
+      const kart = tmdbToCard(merged, mediaType)
+      setSelectedItem({ ...kart, title: okunurBaslik(kart.title, extra.title || extra.name) })
     } catch (e) {
       if (e.name !== 'AbortError') {
         setDetailError(`"${title}" için bilgi yüklenemedi. Lütfen tekrar deneyin.`)
       }
     } finally {
-      setDetailLoading(false)
+      if (abortDetailRef.current === controller) setDetailLoading(false)
     }
   }, [])
 
@@ -225,13 +222,14 @@ export function useSearch() {
   }, [selectSuggestion])
 
   const clearSearch = useCallback(() => {
+    ayrintidanVazgec()
     setQuery('')
     setSuggestions([])
     setSelectedItem(null)
     setDetailError(null)
     setCorrectedFrom(null)
     lastPickRef.current = null
-  }, [])
+  }, [ayrintidanVazgec])
 
   const clearSuggestions = useCallback(() => {
     clearTimeout(debounceRef.current)

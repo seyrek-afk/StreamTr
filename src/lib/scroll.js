@@ -1,9 +1,10 @@
 // ── Sayfa kaydırma yardımcıları ──────────────────────────────────────────────
 //
-// Başlık yapışkan (.app-header) ve yüksekliği kabuğa göre değişir (telefon tek
-// bant, masaüstü iki bant); hedef konumdan çalışma anında ölçülüp düşülür.
+// Sayfanın üstünü yalnız masaüstündeki dar cümle bandı örter ve boyu sabittir.
+// Bandın o anki boyu ölçülmez: kaydırma başlarken bant hâlâ geniş olabilir ama
+// hedefe varıldığında dardır. Telefonda bant alttadır, üstte pay yoktur.
 
-export const HEADER_SELECTOR = '.app-header'
+export const DAR_BANT = 56
 export const SCROLL_GAP = 8
 
 export function prefersReducedMotion() {
@@ -19,17 +20,15 @@ export function scrollBehavior() {
   return prefersReducedMotion() ? 'auto' : 'smooth'
 }
 
+// Anında: içerik aynı anda değiştiği için yumuşak kaydırma boş sayfada süzülürdü.
 export function scrollToTop() {
   if (typeof window === 'undefined' || typeof window.scrollTo !== 'function') return
-  window.scrollTo({ top: 0, behavior: scrollBehavior() })
+  window.scrollTo(0, 0)
 }
 
 export function headerHeight() {
   if (typeof document === 'undefined') return 0
-  const header = document.querySelector(HEADER_SELECTOR)
-  if (!header) return 0
-  const rectHeight = header.getBoundingClientRect?.().height || 0
-  return rectHeight || header.offsetHeight || 0
+  return document.documentElement.dataset.ff === 'phone' ? 0 : DAR_BANT
 }
 
 // Hedefin tepesi başlığın altında ve görünümün üst yarısındaysa yeterince
@@ -60,28 +59,7 @@ function nextFrame(callback) {
   return () => clearTimeout(id)
 }
 
-// Telefonda arama katmanı kapanırken geçmiş girişini geri alır (history.back);
-// tarayıcı o geçişte eski kaydırma konumunu geri yükleyebilir. Kısa bir pencere
-// içinde gelen popstate'ten sonra hizalama bir kez daha denenir.
-export const POPSTATE_REALIGN_MS = 1000
-
+// Hedef, durum değişikliğiyle aynı anda çizilir; ölçmek için bir kare beklenir.
 export function scheduleScrollBelowHeader(getElement, options) {
-  const resolve = () => (typeof getElement === 'function' ? getElement() : getElement)
-  const cancels = []
-  cancels.push(nextFrame(() => scrollBelowHeader(resolve(), options)))
-
-  if (typeof window !== 'undefined') {
-    const onPopState = () => {
-      window.removeEventListener('popstate', onPopState)
-      cancels.push(nextFrame(() => scrollBelowHeader(resolve(), options)))
-    }
-    window.addEventListener('popstate', onPopState)
-    const timer = setTimeout(() => window.removeEventListener('popstate', onPopState), POPSTATE_REALIGN_MS)
-    cancels.push(() => {
-      clearTimeout(timer)
-      window.removeEventListener('popstate', onPopState)
-    })
-  }
-
-  return () => cancels.forEach(cancel => cancel())
+  return nextFrame(() => scrollBelowHeader(typeof getElement === 'function' ? getElement() : getElement, options))
 }

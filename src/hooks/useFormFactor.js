@@ -6,10 +6,9 @@ import { useEffect, useState } from 'react'
 // durumunu söyler ve değişince haber verir.
 //
 // Üç bağımsız eksen:
-//   formFactor  phone | tablet | desktop  → YERLEŞİM kararı (alt sekme çubuğu,
-//                                            alt sayfalar, tam ekran arama)
-//   input       touch | pointer           → GİRDİ kararı (hedef boyu, hover yok,
-//                                            vitrin otomatik dönmez)
+//   formFactor  phone | tablet | desktop  → YERLEŞİM kararı (cümle bandı altta mı
+//                                            üstte mi, ayrıntı alt sayfa mı)
+//   input       touch | pointer           → GİRDİ kararı (hedef boyu, hover yok)
 //   installed   bool                      → ana ekrana eklenmiş (standalone) PWA
 //
 // Karar matrisi:
@@ -32,8 +31,6 @@ const QUERIES = {
   noHover:    '(hover: none)',
   standalone: '(display-mode: standalone)',
 }
-
-export const FORM_FACTORS = ['phone', 'tablet', 'desktop']
 
 const SAFE_DEFAULT = { formFactor: 'desktop', input: 'pointer', installed: false }
 
@@ -61,13 +58,6 @@ export function detectDevice() {
   const installed = m('standalone') || window.navigator?.standalone === true
 
   return { formFactor, input, installed }
-}
-
-// Kullanıcı tercihi kararı ezer: "Masaüstü görünümü iste"nin karşılığı.
-// Tablet zorlanamaz — o bir ara durumdur, kullanıcının seçeceği iki uç var.
-export function resolveFormFactor(detected, override) {
-  if (override === 'phone' || override === 'desktop') return override
-  return detected
 }
 
 function same(a, b) {

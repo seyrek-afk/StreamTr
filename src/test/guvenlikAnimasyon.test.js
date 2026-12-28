@@ -1,9 +1,9 @@
-// Güvenlik değişmezleri — animasyon tercihi / sıralama / raf sorgusu.
+// Güvenlik değişmezleri — animasyon tercihi / raf sorgusu.
 // localStorage ve kayıtlı favori verisi güvenilmezdir; bu testler o verinin
 // yalnız boole tercihe ve allowlist'li sorgu parametrelerine indirgendiğini kilitler.
 import { describe, it, expect, beforeEach } from 'vitest'
 import {
-  isAnimation, readShowAnimation, saveShowAnimation, ANIMATION_PREF_KEY, makeComparator,
+  isAnimation, readShowAnimation, saveShowAnimation, ANIMATION_PREF_KEY,
 } from '../lib/listLogic.js'
 import { railQueryParams } from '../lib/rails.js'
 import { discoverUrl } from '../lib/discover.js'
@@ -60,15 +60,6 @@ describe('isAnimation — güvenilmez tür değerleri', () => {
     const getterli = {}
     Object.defineProperty(getterli, 'genres', { get: () => ['Animasyon'] })
     expect(isAnimation(getterli)).toBe(true)
-  })
-})
-
-describe('sıralama — prototip anahtarlı sortBy', () => {
-  it('constructor/__proto__/toString IMDB sırasına düşer, fırlatmaz', () => {
-    const list = [{ imdbScore: 6, rottenTomatoesScore: 99 }, { imdbScore: 9, rottenTomatoesScore: 10 }]
-    for (const s of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
-      expect([...list].sort(makeComparator(s, {})).map(i => i.imdbScore)).toEqual([9, 6])
-    }
   })
 })
 

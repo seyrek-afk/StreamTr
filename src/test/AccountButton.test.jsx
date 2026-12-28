@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { ThemeProvider } from '../contexts/ThemeContext.jsx'
-import { THEMES, DESIGNS } from '../constants/index.js'
+import { THEMES } from '../constants/index.js'
 
 // Oturum durumu testten teste değişiyor; useAuth taklit edilir.
 let authState
@@ -15,10 +15,13 @@ vi.mock('../components/auth/AuthModal.jsx', () => ({
 
 const { default: AccountButton } = await import('../components/auth/AccountButton.jsx')
 
-const renderBtn = () => render(<ThemeProvider><AccountButton /></ThemeProvider>)
+const onAnimasyon = vi.fn()
+const renderBtn = (animasyon = false) =>
+  render(<ThemeProvider><AccountButton animasyon={animasyon} onAnimasyon={onAnimasyon} /></ThemeProvider>)
+const MENU = { name: 'Hesap ve ayarlar' }
 const openMenu = () => {
   fireEvent.click(screen.getByRole('button', { expanded: false }))
-  return screen.getByRole('menu')
+  return screen.getByRole('group', MENU)
 }
 
 beforeEach(() => {
@@ -33,10 +36,8 @@ describe('AccountButton — oturum açmamış ziyaretçi', () => {
     renderBtn()
     const menu = openMenu()
     expect(within(menu).getByText('Renk')).toBeTruthy()
-    expect(within(menu).getByText('Tasarım')).toBeTruthy()
-    for (const d of DESIGNS) {
-      expect(within(menu).getByText(d.label), d.label).toBeTruthy()
-    }
+    expect(within(menu).queryByText('Tasarım')).toBeNull()
+    expect(within(menu).queryByText('Görünüm')).toBeNull()
     for (const t of THEMES) {
       expect(within(menu).getByText(t.label), t.label).toBeTruthy()
     }
@@ -45,7 +46,7 @@ describe('AccountButton — oturum açmamış ziyaretçi', () => {
   it('asıl eylem "Giriş yap" menünün ilk maddesidir', () => {
     renderBtn()
     const menu = openMenu()
-    const items = within(menu).getAllByRole('menuitem')
+    const items = within(menu).getAllByRole('button')
     expect(items[0].textContent).toContain('Giriş yap')
   })
 
@@ -66,7 +67,7 @@ describe('AccountButton — oturum açmamış ziyaretçi', () => {
 describe('AccountButton — oturum açmış kullanıcı', () => {
   beforeEach(() => {
     authState = {
-      user: { name: 'Ozgur Seyrek', email: 'o@example.com' },
+      user: { name: 'Deniz Örnek', email: 'deniz@example.com' },
       isAuthed: true,
       signOut: vi.fn(),
     }
@@ -74,13 +75,12 @@ describe('AccountButton — oturum açmış kullanıcı', () => {
 
   it('adı gösterir ve tema seçimi burada da vardır', () => {
     renderBtn()
-    expect(screen.getByText('Ozgur Seyrek')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Hesap: Deniz Örnek' })).toHaveTextContent('D')
     const menu = openMenu()
+    expect(within(menu).getByText('Deniz Örnek')).toBeTruthy()
     expect(within(menu).getByText('Renk')).toBeTruthy()
-    expect(within(menu).getByText('Tasarım')).toBeTruthy()
-    for (const d of DESIGNS) {
-      expect(within(menu).getByText(d.label), d.label).toBeTruthy()
-    }
+    expect(within(menu).queryByText('Tasarım')).toBeNull()
+    expect(within(menu).queryByText('Görünüm')).toBeNull()
     for (const t of THEMES) {
       expect(within(menu).getByText(t.label), t.label).toBeTruthy()
     }
@@ -107,18 +107,9 @@ describe('AccountButton — tema seçimi davranışı', () => {
     renderBtn()
     const menu = openMenu()
     fireEvent.click(within(menu).getByText('Kırmızı'))
-    const red = within(menu).getByText('Kırmızı').closest('[role="menuitemradio"]')
-    expect(red.getAttribute('aria-checked')).toBe('true')
+    const red = within(menu).getByText('Kırmızı').closest('button')
+    expect(red.getAttribute('aria-pressed')).toBe('true')
     expect(localStorage.getItem('streamtr-theme')).toBe('kirmizi')
-  })
-
-  it('tasarım seçimi işaretlenir, kaydedilir ve menüyü kapatmaz', () => {
-    renderBtn()
-    const menu = openMenu()
-    fireEvent.click(within(menu).getByText('Kabartma Metal'))
-    const metal = within(screen.getByRole('menu')).getByText('Kabartma Metal').closest('[role="menuitemradio"]')
-    expect(metal.getAttribute('aria-checked')).toBe('true')
-    expect(localStorage.getItem('streamtr-design')).toBe('metal')
   })
 
   // Tema DENENEREK seçilir; her denemede menüyü kapatmak seçimi işkenceye
@@ -127,15 +118,30 @@ describe('AccountButton — tema seçimi davranışı', () => {
     renderBtn()
     const menu = openMenu()
     fireEvent.click(within(menu).getByText('Neon Siber'))
-    expect(screen.queryByRole('menu')).toBeTruthy()
-    fireEvent.click(within(screen.getByRole('menu')).getByText('Cam Efekti'))
-    expect(screen.queryByRole('menu')).toBeTruthy()
+    expect(screen.queryByRole('group', MENU)).toBeTruthy()
+    fireEvent.click(within(screen.getByRole('group', MENU)).getByText('Cam Efekti'))
+    expect(screen.queryByRole('group', MENU)).toBeTruthy()
+  })
+
+  it('animasyon tercihi anahtardır; dokunuş tersini iletir', () => {
+    renderBtn(true)
+    const anahtar = within(openMenu()).getByRole('switch', { name: 'Animasyonları göster' })
+    expect(anahtar.getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(anahtar)
+    expect(onAnimasyon).toHaveBeenCalledWith(false)
+  })
+
+  it('Escape menüyü kapatır, odak düğmeye döner', () => {
+    renderBtn()
+    fireEvent.keyDown(openMenu(), { key: 'Escape' })
+    expect(screen.queryByRole('group', MENU)).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', MENU))
   })
 
   it('dışarı tıklayınca menü kapanır', () => {
     renderBtn()
     openMenu()
     fireEvent.pointerDown(document.body)
-    expect(screen.queryByRole('menu')).toBeNull()
+    expect(screen.queryByRole('group', MENU)).toBeNull()
   })
 })

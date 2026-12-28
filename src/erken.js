@@ -1,69 +1,104 @@
 // Erken veri — index.html'den ana paketten BAĞIMSIZ, küçük bir giriş betiği.
 //
-// Ölçüm (Lighthouse mobil, simüle 4G): vitrin görseline (LCP) giden zincir
-// HTML → ana JS (≈105 KB gzip) → React mount → 5 top_rated isteği → görsel.
-// Her halka bir gidiş-dönüş; ana JS inip çalışana kadar TMDB'ye tek bayt
-// gitmiyordu. Bu betik 1 KB'dır, HTML ayrıştırılır ayrıştırılmaz çalışır,
-// varsayılan görünümün (Diziler · Dünya · ilk 5 sayfa) isteklerini başlatır
-// ve bekleyen yanıtları globalThis.__streamtrErken'e bırakır; useStreamData
-// aynı URL'yi isteyince bekleyen yanıtı alır (bkz. loadListPage). Sayfalar
-// gelince vitrinde ilk çıkacak yapımın görselini de <link rel=preload> ile
-// ister: görsel, React henüz çizmemişken yola çıkar.
+// Ana JS inip React çalışana kadar TMDB'ye tek bayt gitmiyordu. Bu betik HTML
+// ayrıştırılır ayrıştırılmaz çalışır, açılış cümlesinin (hatırlanan dizi/film
+// seçimi, koşulsuz) bugünkü program sayfalarını ister ve bekleyen yanıtları
+// globalThis.__streamtrErken'e bırakır; lib/tmdbIstek.js aynı URL'yi isteyince
+// bekleyen yanıtı alır.
 //
 // Bilinçli olarak hiçbir modül import etmez: paylaşılan bir parça olsaydı
 // Vite onu ayrı dosyaya ayırır, bu betik de bir gidiş-dönüş daha beklerdi.
-// Sıralama kuralı App.jsx'teki varsayılanın kopyasıdır (imdbScore azalan,
-// eşitlikte sayfa sırası); orası değişirse burası da değişmeli — yanlış
-// aday yalnız boşa 50 KB indirir, görünüm bozulmaz.
+// Bu yüzden gün, tohum ve sayfa seçimi lib/program.js'ten, sorgu lib/sorgu.js'ten,
+// anahtarlar lib/cumle.js, lib/hafiza.js ve lib/listLogic.js'ten KOPYADIR.
+// Aynı URL'yi ürettikleri src/test/erken.test.js ile zorlanır.
+//
+// Afiş ön yüklemesi yok: hangi yapımın ilk sırada çıkacağını yanıtlar gelip
+// zevk profiliyle seçim yapılmadan bu betik bilemez.
 const BASE = 'https://api.themoviedb.org/3'
-const IMG = 'https://image.tmdb.org/t/p/'
-const SAYFA = 5
-const SIZES = '(max-width: 639px) calc(100vw - 32px), 54vw' // HeroSlider ile birebir
+const DILIM = 5
+const OLCULEN_SAYFA = { tv: 39, movie: 54 }
+const ESIK = { tv: [150, 7.4], movie: [400, 7] }
 
-export function listeUrl(key, page) {
-  return `${BASE}/tv/top_rated?language=tr-TR&page=${page}&api_key=${key}`
-}
-
-// Vitrinin ilk slaydı: tüm sayfalarda en yüksek (1 ondalığa yuvarlanmış)
-// vote_average; eşitlikte sayfa/sıra önceliği (kararlı sıralama gibi).
-export function vitrinAdayi(sayfalar) {
-  let aday = null
-  let enIyi = -Infinity
-  for (const sayfa of sayfalar) {
-    for (const r of (sayfa?.results || [])) {
-      const puan = r.vote_average ? Number(r.vote_average.toFixed(1)) : 0
-      if (puan > enIyi) { enIyi = puan; aday = r }
-    }
+function oku(anahtar) {
+  try {
+    return localStorage.getItem(anahtar)
+  } catch {
+    return null
   }
-  return aday?.backdrop_path || null
 }
 
-export function gorseliOnYukle(path, doc = document) {
-  if (!path || doc.querySelector('link[data-erken-vitrin]')) return null
-  const l = doc.createElement('link')
-  l.rel = 'preload'
-  l.as = 'image'
-  l.href = `${IMG}w780${path}`
-  l.imageSrcset = `${IMG}w780${path} 780w, ${IMG}w1280${path} 1280w`
-  l.imageSizes = SIZES
-  l.fetchPriority = 'high'
-  l.dataset.erkenVitrin = '1'
-  doc.head.appendChild(l)
-  return l
+function gunNo(simdi) {
+  const gun = Date.UTC(simdi.getFullYear(), simdi.getMonth(), simdi.getDate()) / 86_400_000
+  return simdi.getHours() < 5 ? gun - 1 : gun
 }
 
-export function baslat({ key, fetcher = fetch, doc = document } = {}) {
+function rastgele(metin) {
+  let a = 2166136261
+  for (let i = 0; i < metin.length; i++) a = Math.imul(a ^ metin.charCodeAt(i), 16777619)
+  a >>>= 0
+  return () => {
+    a = (a + 0x6D2B79F5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function gununSayfalari(sayi, gun, anahtar) {
+  if (sayi <= DILIM) return Array.from({ length: sayi }, (_, i) => i + 1)
+  return Array.from({ length: DILIM }, (_, d) => {
+    const bas = Math.floor((d * sayi) / DILIM)
+    const sira = Array.from({ length: Math.floor(((d + 1) * sayi) / DILIM) - bas }, (_, i) => i)
+    const r = rastgele(`${anahtar}#${d}`)
+    for (let i = sira.length - 1; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1));
+      [sira[i], sira[j]] = [sira[j], sira[i]]
+    }
+    return bas + sira[gun % sira.length] + 1
+  })
+}
+
+function bilinenSayfa(anahtar) {
+  try {
+    const sayfa = JSON.parse(oku('streamtr-havuz'))[anahtar]
+    return Number.isInteger(sayfa) && sayfa > 0 && sayfa <= 500 ? sayfa : null
+  } catch {
+    return null
+  }
+}
+
+export function erkenUrller(key, simdi = new Date()) {
+  const ne = oku('streamtr-ne')
+  const medyalar = ne === 'ikisi' ? ['tv', 'movie'] : [ne === 'film' ? 'movie' : 'tv']
+  const animasyon = oku('streamtr-animasyon') === '1'
+  return medyalar.flatMap(medya => {
+    const anahtar = `${medya}|-|-|-|-|-|${animasyon ? 1 : 0}|0`
+    const haric = [...(animasyon ? [] : [16]), ...(medya === 'tv' ? [10762] : [])].join(',')
+    const [oy, puan] = ESIK[medya]
+    return gununSayfalari(bilinenSayfa(anahtar) ?? OLCULEN_SAYFA[medya], gunNo(simdi), anahtar).map(sayfa =>
+      `${BASE}/discover/${medya}?` + new URLSearchParams({
+        language: 'tr-TR',
+        page: sayfa,
+        watch_region: 'TR',
+        with_watch_monetization_types: 'flatrate',
+        ...(haric && { without_genres: haric }),
+        'vote_count.gte': oy,
+        'vote_average.gte': puan,
+        sort_by: 'vote_count.desc',
+        api_key: key,
+      }))
+  })
+}
+
+export function baslat({ key, fetcher = fetch, simdi } = {}) {
   if (!key) return null
   const havuz = (globalThis.__streamtrErken ||= new Map())
-  const istekler = []
-  for (let p = 1; p <= SAYFA; p++) {
-    const url = listeUrl(key, p)
+  for (const url of erkenUrller(key, simdi)) {
     const istek = fetcher(url, { signal: AbortSignal.timeout(10_000) })
+    // Yanıtı kimse istemezse hata "yakalanmamış" sayılmasın; isteyen yine görür.
+    istek.catch(() => {})
     havuz.set(url, istek)
-    // Gövde iki kez okunamaz: uygulama orijinali tüketir, aday seçimi kopyayı.
-    istekler.push(istek.then(r => (r.ok ? r.clone().json() : null)).catch(() => null))
   }
-  Promise.all(istekler).then(sayfalar => gorseliOnYukle(vitrinAdayi(sayfalar), doc)).catch(() => {})
   return havuz
 }
 

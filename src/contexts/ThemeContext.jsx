@@ -1,37 +1,23 @@
 import { createContext, useContext, useState, useEffect } from 'react'
-import {
-  THEMES, DEFAULT_THEME_ID, LEGACY_THEME_IDS, DESIGNS, DEFAULT_DESIGN_ID,
-} from '../constants/index.js'
+import { THEMES, DEFAULT_THEME_ID, LEGACY_THEME_IDS } from '../constants/index.js'
 import { applyFavicon } from '../lib/favicon.js'
 
 const ThemeContext = createContext(null)
 
-export function applyThemeColor(color) {
-  if (!color || typeof document === 'undefined') return
-  let meta = document.querySelector('meta[name="theme-color"]')
-  if (!meta) {
-    meta = document.createElement('meta')
-    meta.name = 'theme-color'
-    document.head.appendChild(meta)
-  }
-  meta.content = color
-}
-
-// Görünüm iki bağımsız eksen: renk (tema) ve tasarım (marka simgesinin
-// işçiliği). İkisi de cihaz tercihidir, hesaba bağlı değildir.
 function initialThemeId() {
-  const saved = localStorage.getItem('streamtr-theme')
-  return LEGACY_THEME_IDS[saved] || saved || DEFAULT_THEME_ID
+  try {
+    const saved = localStorage.getItem('streamtr-theme')
+    return LEGACY_THEME_IDS[saved] || saved || DEFAULT_THEME_ID
+  } catch {
+    return DEFAULT_THEME_ID // depo kapalı
+  }
 }
 
+// Tema cihaz tercihidir, hesaba bağlı değildir. Bandın rengini ve tarayıcı
+// çubuğunu App boyar (bkz. lib/bant.js): ikisi seçili hisse de bağlı.
 export function ThemeProvider({ children }) {
   const [themeId, setThemeId] = useState(initialThemeId)
-  const [designId, setDesignId] = useState(
-    () => localStorage.getItem('streamtr-design') || DEFAULT_DESIGN_ID
-  )
-
   const theme = THEMES.find(t => t.id === themeId) || THEMES[0]
-  const design = DESIGNS.find(d => d.id === designId) || DESIGNS[0]
 
   useEffect(() => {
     const root = document.documentElement
@@ -39,26 +25,16 @@ export function ThemeProvider({ children }) {
       root.style.setProperty(key, val)
     })
     document.body.style.background = theme.css['--bg']
-    localStorage.setItem('streamtr-theme', themeId)
-    // Tarayıcı çubuğu / PWA durum çubuğu başlık bandının rengini alır:
-    // uygulama ile tarayıcı kromu arasında renk kesintisi olmaz.
-    applyThemeColor(theme.css['--bg-header'])
+    try {
+      localStorage.setItem('streamtr-theme', themeId)
+    } catch (e) {
+      console.warn('Tema tercihi saklanamadı:', e?.message || e)
+    }
+    applyFavicon(theme)
   }, [theme, themeId])
 
-  useEffect(() => {
-    localStorage.setItem('streamtr-design', designId)
-  }, [designId])
-
-  // Sekme simgesi de seçili tasarım + rengi izler.
-  useEffect(() => {
-    applyFavicon(design.id, theme)
-  }, [design.id, theme])
-
   return (
-    <ThemeContext.Provider value={{
-      themeId, setThemeId, theme, themes: THEMES,
-      designId: design.id, setDesignId, designs: DESIGNS,
-    }}>
+    <ThemeContext.Provider value={{ themeId, setThemeId, theme, themes: THEMES }}>
       {children}
     </ThemeContext.Provider>
   )

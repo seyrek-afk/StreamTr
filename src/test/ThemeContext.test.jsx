@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import React from 'react'
 import { ThemeProvider, useTheme } from '../contexts/ThemeContext.jsx'
-import { THEMES, DEFAULT_THEME_ID, DEFAULT_DESIGN_ID } from '../constants/index.js'
+import { THEMES, DEFAULT_THEME_ID } from '../constants/index.js'
 
 // localStorage mock is provided by jsdom environment
 
@@ -33,20 +33,6 @@ describe('ThemeContext', () => {
     const { result } = renderHook(() => useTheme(), { wrapper })
     expect(result.current.themeId).toBe('kirmizi')
     expect(localStorage.getItem('streamtr-theme')).toBe('kirmizi')
-  })
-
-  it('defaults design to DEFAULT_DESIGN_ID and persists a new choice', () => {
-    const { result } = renderHook(() => useTheme(), { wrapper })
-    expect(result.current.designId).toBe(DEFAULT_DESIGN_ID)
-    act(() => { result.current.setDesignId('mercek') })
-    expect(result.current.designId).toBe('mercek')
-    expect(localStorage.getItem('streamtr-design')).toBe('mercek')
-  })
-
-  it('falls back to the first design for an unknown stored id', () => {
-    localStorage.setItem('streamtr-design', 'yok-boyle')
-    const { result } = renderHook(() => useTheme(), { wrapper })
-    expect(result.current.designId).toBe('katmanli')
   })
 
   it('exposes all themes via context', () => {
@@ -110,19 +96,5 @@ describe('ThemeContext', () => {
     act(() => { result.current.setThemeId('nonexistent') })
 
     expect(result.current.theme).toEqual(THEMES[0])
-  })
-})
-
-describe('theme-color (PWA / tarayıcı çubuğu)', () => {
-  it('seçili temanın başlık rengini meta[name=theme-color] olarak yazar', async () => {
-    const { applyThemeColor } = await import('../contexts/ThemeContext.jsx')
-    document.querySelector('meta[name="theme-color"]')?.remove()
-    applyThemeColor('#123456')
-    expect(document.querySelector('meta[name="theme-color"]').content).toBe('#123456')
-    applyThemeColor('#abcdef')
-    expect(document.querySelectorAll('meta[name="theme-color"]')).toHaveLength(1)
-    expect(document.querySelector('meta[name="theme-color"]').content).toBe('#abcdef')
-    applyThemeColor(null)
-    expect(document.querySelector('meta[name="theme-color"]').content).toBe('#abcdef')
   })
 })

@@ -4,7 +4,7 @@ import { X, Play } from 'lucide-react'
 
 // Resmi / güvenilir kaynaktan (YouTube, gizlilik modunda) fragman oynatıcı.
 // Tıklayınca sayfanın üstünde büyük bir popup pencerede oynatır; harici sitelere gitmez.
-export default function TrailerEmbed({ trailerKey, compact = false }) {
+export default function TrailerEmbed({ trailerKey }) {
   const [playing, setPlaying] = useState(false)
 
   // Popup açıkken: ESC ile kapat + arka plan kaydırmasını kilitle
@@ -48,7 +48,7 @@ export default function TrailerEmbed({ trailerKey, compact = false }) {
   return (
     <>
       <button
-        className={`btn btn-quiet${compact ? ' btn-compact' : ''}`}
+        className="btn btn-quiet"
         onClick={e => { e.preventDefault(); e.stopPropagation(); setPlaying(true) }}
       >
         <Play size={14} fill="currentColor" aria-hidden="true" /> Fragman

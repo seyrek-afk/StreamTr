@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { MOCK_DIZILER, MOCK_FILMLER, MOCK_TREND } from '../data/mockData.js'
+import { MOCK_DIZILER, MOCK_FILMLER } from '../data/mockData.js'
 
 const REQUIRED_CONTENT_FIELDS = ['title', 'originalTitle', 'genres', 'imdbScore', 'platforms', 'year', 'description', 'cast', 'reviews']
 
@@ -12,11 +12,8 @@ function validateContentItem(item, label) {
   expect(item.imdbScore, `${item.title} imdbScore out of range`).toBeGreaterThan(0)
   expect(item.imdbScore, `${item.title} imdbScore out of range`).toBeLessThanOrEqual(10)
 
-  // rottenTomatoesScore: 0-100
-  if (item.rottenTomatoesScore != null) {
-    expect(item.rottenTomatoesScore, `${item.title} RT score out of range`).toBeGreaterThanOrEqual(0)
-    expect(item.rottenTomatoesScore, `${item.title} RT score out of range`).toBeLessThanOrEqual(100)
-  }
+  expect(item).not.toHaveProperty('rottenTomatoesScore')
+  expect(item).not.toHaveProperty('letterboxdScore')
 
   // genres must be non-empty array
   expect(Array.isArray(item.genres)).toBe(true)
@@ -64,14 +61,8 @@ describe('MOCK_DIZILER', () => {
     })
   })
 
-  it('reviews should have source, author, and quote', () => {
-    MOCK_DIZILER.forEach(item => {
-      item.reviews.forEach(review => {
-        expect(review).toHaveProperty('source')
-        expect(review).toHaveProperty('author')
-        expect(review).toHaveProperty('quote')
-      })
-    })
+  it('gerçek kaynaklara atfedilmiş uydurma yorum taşımaz', () => {
+    MOCK_DIZILER.forEach(item => expect(item.reviews).toEqual([]))
   })
 })
 
@@ -100,39 +91,6 @@ describe('MOCK_FILMLER', () => {
   })
 })
 
-describe('MOCK_TREND', () => {
-  it('should be a non-empty array', () => {
-    expect(Array.isArray(MOCK_TREND)).toBe(true)
-    expect(MOCK_TREND.length).toBeGreaterThan(0)
-  })
-
-  it('every item should have trend-specific fields', () => {
-    MOCK_TREND.forEach(item => {
-      expect(item).toHaveProperty('socialScore')
-      expect(item).toHaveProperty('trendReason')
-      expect(item.socialScore, `${item.title} socialScore out of range`).toBeGreaterThanOrEqual(0)
-      expect(item.socialScore, `${item.title} socialScore out of range`).toBeLessThanOrEqual(100)
-    })
-  })
-
-  it('type field should be dizi or film', () => {
-    MOCK_TREND.forEach(item => {
-      if (item.type) {
-        expect(['dizi', 'film']).toContain(item.type)
-      }
-    })
-  })
-
-  it('trendReason should be non-empty string', () => {
-    MOCK_TREND.forEach(item => {
-      if (item.trendReason) {
-        expect(typeof item.trendReason).toBe('string')
-        expect(item.trendReason.length).toBeGreaterThan(0)
-      }
-    })
-  })
-})
-
 describe('Data uniqueness across datasets', () => {
   it('MOCK_DIZILER titles should be unique', () => {
     const titles = MOCK_DIZILER.map(i => i.title)
@@ -144,8 +102,4 @@ describe('Data uniqueness across datasets', () => {
     expect(new Set(titles).size).toBe(titles.length)
   })
 
-  it('MOCK_TREND titles should be unique', () => {
-    const titles = MOCK_TREND.map(i => i.title)
-    expect(new Set(titles).size).toBe(titles.length)
-  })
 })

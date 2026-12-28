@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom'
 import { X, Mail, User, ShieldCheck, Loader, ArrowLeft } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext.jsx'
 
-// Hafif kimlik modalı (TechTrend-Radar tarzı): ad + e-posta → tek kullanımlık kod → giriş.
-// Ayrıca "Google ile devam et". Inline stiller, StreamTR temasıyla uyumlu.
+// Hafif kimlik modalı: ad + e-posta → tek kullanımlık kod → giriş.
+// Ayrıca "Google ile devam et".
 export default function AuthModal({ open, onClose }) {
   const { configured, sendEmailCode, verifyEmailCode, googleSignIn } = useAuth()
   const [step, setStep] = useState('form') // form | code
@@ -49,7 +49,7 @@ export default function AuthModal({ open, onClose }) {
 
   const onGoogle = () => run(async () => { await googleSignIn() })
 
-  // Portal ile body'e taşınır: yapışkan başlık kendi yığın bağlamını kurduğu
+  // Portal ile body'e taşınır: sabit bant kendi yığın bağlamını kurduğu
   // için position:fixed'i kendine bağlar, modal ekranın üstüne taşardı.
   return createPortal((
     <div className="modal-scrim" onClick={(e) => e.target === e.currentTarget && onClose?.()}>
@@ -79,8 +79,8 @@ export default function AuthModal({ open, onClose }) {
             </p>
           ) : step === 'form' ? (
             <>
-              <p className="cc-desc-alt" style={{ lineHeight: 1.65 }}>
-                Favorilerini tüm cihazlarında görmek için giriş yap. Şifre yok — e-postana
+              <p className="cc-desc-alt">
+                VizyonRadar listelerini bütün cihazlarında görmek için giriş yap. Şifre yok, e-postana
                 tek kullanımlık bir kod gönderiyoruz.
               </p>
 
@@ -90,15 +90,15 @@ export default function AuthModal({ open, onClose }) {
 
               <div className="auth-sep"><span>veya e-posta ile</span></div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <input className="field" placeholder="Ad" aria-label="Ad" value={firstName}
+              <div className="ad-soyad">
+                <input className="field" placeholder="Ad" aria-label="Ad" autoComplete="given-name" value={firstName}
                   onChange={(e) => setFirstName(e.target.value)} />
-                <input className="field" placeholder="Soyad (isteğe bağlı)" aria-label="Soyad" value={lastName}
+                <input className="field" placeholder="Soyad (isteğe bağlı)" aria-label="Soyad (isteğe bağlı)" autoComplete="family-name" value={lastName}
                   onChange={(e) => setLastName(e.target.value)} />
               </div>
               <div className="field-with-icon">
                 <Mail size={16} aria-hidden="true" />
-                <input className="field" type="email" placeholder="E-posta" aria-label="E-posta" value={email}
+                <input className="field" type="email" autoComplete="email" placeholder="E-posta" aria-label="E-posta" value={email}
                   onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && onSend()} />
               </div>
 
@@ -114,7 +114,7 @@ export default function AuthModal({ open, onClose }) {
               </p>
               <input
                 className="field field-code tnum"
-                placeholder="••••••" inputMode="numeric" maxLength={6} autoFocus
+                placeholder="••••••" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus
                 aria-label="Doğrulama kodu"
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
@@ -130,8 +130,8 @@ export default function AuthModal({ open, onClose }) {
             </>
           )}
 
-          {error && <p className="auth-msg auth-msg-error">{error}</p>}
-          {info  && <p className="auth-msg auth-msg-ok">{info}</p>}
+          {error && <p className="auth-msg auth-msg-error" role="alert">{error}</p>}
+          {info  && <p className="auth-msg auth-msg-ok" role="status">{info}</p>}
         </div>
       </div>
     </div>
