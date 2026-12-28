@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { RotateCcw, X } from 'lucide-react'
 import {
   useFavorites,
-  DURUM_YOK, DURUM_BEGENI, DURUM_BAYILMA, DURUM_IZLEME,
+  DURUM_YOK, DURUM_BEGENI, DURUM_BAYILMA, DURUM_IZLEME, DURUM_GIZLI,
 } from '../contexts/FavoritesContext.jsx'
 
 // Bildirim, kartın çıkış animasyonundan UZUN yaşar: kart 420ms'de kayboluyor,
@@ -25,6 +25,10 @@ const LISTE = {
 // önceki durumun silindiğini — gizlerdi.
 function mesaj({ onceki, yeni, item }) {
   const ad = item?.title ? `"${item.title}" ` : ''
+  if (yeni === DURUM_GIZLI) return `${ad}artık önerilmeyecek`
+  if (onceki === DURUM_GIZLI) {
+    return yeni === DURUM_YOK ? `${ad}yeniden önerilebilir` : `${ad}${LISTE[yeni].giris} eklendi`
+  }
   if (yeni === DURUM_YOK)   return `${ad}${LISTE[onceki].cikis} çıkarıldı`
   if (onceki === DURUM_YOK) return `${ad}${LISTE[yeni].giris} eklendi`
   return `${ad}${LISTE[onceki].cikis} ${LISTE[yeni].giris} taşındı`

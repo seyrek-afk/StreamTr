@@ -1,105 +1,117 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook, act } from '@testing-library/react'
-import { baslat, vitrinAdayi, gorseliOnYukle, listeUrl } from '../erken.js'
+import { baslat, erkenUrller } from '../erken.js'
+import { ilkCumle, neYaz } from '../lib/cumle.js'
+import { havuzSayfasiYaz } from '../lib/hafiza.js'
+import { readShowAnimation, saveShowAnimation } from '../lib/listLogic.js'
+import { gununHavuzu } from '../lib/akis.js'
+import { gunNo } from '../lib/program.js'
+import { kaynaklar } from '../lib/sorgu.js'
+import { istekOnbelleginiTemizle, tmdbJson } from '../lib/tmdbIstek.js'
 
-// Erken veri: index.html'deki küçük betik ana paket inmeden varsayılan
-// görünümün TMDB isteklerini başlatır; useStreamData aynı URL için bekleyen
-// yanıtı alır, ikinci kez istemez. Vitrin adayı App.jsx'in varsayılan
-// sıralamasını (imdbScore azalan, eşitlikte sayfa sırası) birebir izlemeli.
+// Erken betik modül import edemediği için sayfa seçimini ve sorguyu KOPYALAR.
+// Bu dosyanın asıl işi: kopya ile uygulamanın gerçekten istediği URL'ler aynı mı?
 
-const sayfa = (ortalamalar, onek) => ({
-  results: ortalamalar.map((v, i) => ({ id: i, vote_average: v, backdrop_path: `/${onek}${i}.jpg` })),
+const KEY = 'test-anahtar'
+const yanit = (json) => ({ ok: true, status: 200, json: async () => json })
+
+// Uygulamanın açılışta attığı istekler, gerçek modüllerden.
+async function uygulamaninUrlleri(simdi) {
+  const istenen = []
+  vi.stubGlobal('fetch', vi.fn(async (url) => { istenen.push(url); return yanit({ results: [], total_pages: 500 }) }))
+  const kaynakListesi = kaynaklar(ilkCumle(), { animasyon: readShowAnimation(), simdi })
+  await Promise.all(kaynakListesi.map(k => gununHavuzu(k, gunNo(simdi), { apiKey: KEY })))
+  return istenen
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  istekOnbelleginiTemizle()
+  delete globalThis.__streamtrErken
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  delete globalThis.__streamtrErken
 })
 
-const yanit = (json) => ({ ok: true, json: async () => json, clone() { return this } })
+describe('erken veri — uygulamayla aynı URL', () => {
+  const OGLEN = new Date(2026, 11, 27, 12, 0)
+  const GECE_0459 = new Date(2026, 11, 28, 4, 59)
+  const SABAH_0500 = new Date(2026, 11, 28, 5, 0)
 
-describe('erken veri — vitrin adayı', () => {
-  it('tüm sayfalarda en yüksek puanı seçer, eşitlikte önce geleni (kararlı sıralama)', () => {
-    const s = [sayfa([8.71, 8.2], 'a'), sayfa([8.74, 7.9], 'b')]
-    // 8.71 ve 8.74 ikisi de 8.7'ye yuvarlanır → kartlardaki imdbScore eşit → ilk gelen (a0) kazanır
-    expect(vitrinAdayi(s)).toBe('/a0.jpg')
+  const havuzuDoldur = () => {
+    for (const anim of [0, 1]) {
+      havuzSayfasiYaz(`tv|-|-|-|-|-|${anim}|0`, 41)
+      havuzSayfasiYaz(`movie|-|-|-|-|-|${anim}|0`, 57)
+    }
+  }
+  const kucukHavuz = () => havuzSayfasiYaz('tv|-|-|-|-|-|0|0', 3)
+  const bozukHavuz = () => localStorage.setItem('streamtr-havuz', '{bozuk')
+
+  const durumlar = []
+  for (const ne of [null, 'film', 'ikisi']) {
+    for (const animasyon of [false, true]) {
+      for (const [havuzAdi, havuz] of [['bilinmiyor', () => {}], ['biliniyor', havuzuDoldur]]) {
+        for (const [saat, simdi] of [['öğlen', OGLEN], ['04.59', GECE_0459], ['05.00', SABAH_0500]]) {
+          durumlar.push([`ne=${ne ?? 'varsayılan'}, animasyon=${animasyon}, sayfa sayısı ${havuzAdi}, ${saat}`, { ne, animasyon, havuz, simdi }])
+        }
+      }
+    }
+  }
+  durumlar.push(['5 sayfadan küçük havuz', { ne: null, animasyon: false, havuz: kucukHavuz, simdi: OGLEN }])
+  durumlar.push(['bozuk havuz kaydı', { ne: null, animasyon: false, havuz: bozukHavuz, simdi: OGLEN }])
+
+  it.each(durumlar)('%s', async (_ad, { ne, animasyon, havuz, simdi }) => {
+    if (ne) neYaz(ne)
+    saveShowAnimation(animasyon)
+    havuz()
+    const erken = erkenUrller(KEY, simdi)
+    expect(erken).toEqual(await uygulamaninUrlleri(simdi))
+    expect(new Set(erken).size).toBe(erken.length)
   })
 
-  it('daha yüksek puan sonraki sayfadaysa onu seçer', () => {
-    expect(vitrinAdayi([sayfa([8.0], 'a'), sayfa([9.1], 'b')])).toBe('/b0.jpg')
+  it('gün 05.00\'te döner: 04.59 dünle aynı, 05.00 farklı sayfalar', () => {
+    const dun = erkenUrller(KEY, OGLEN)
+    expect(erkenUrller(KEY, GECE_0459)).toEqual(dun)
+    expect(erkenUrller(KEY, SABAH_0500)).not.toEqual(dun)
   })
 
-  it('başarısız sayfaları (null) ve görselsiz adayı tolere eder', () => {
-    expect(vitrinAdayi([null, { results: [{ vote_average: 9 }] }])).toBeNull()
-    expect(vitrinAdayi([])).toBeNull()
+  it('localStorage kapalıyken de varsayılan cümlenin sayfalarını ister', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('kapalı') })
+    expect(erkenUrller(KEY, OGLEN)).toEqual(await uygulamaninUrlleri(OGLEN))
   })
 })
 
-describe('erken veri — ön yükleme bağlantısı', () => {
-  afterEach(() => { document.head.querySelectorAll('link[data-erken-vitrin]').forEach(l => l.remove()) })
-
-  it('vitrin görseli için HeroSlider ile aynı srcset/sizes değerlerini taşıyan preload ekler', () => {
-    const l = gorseliOnYukle('/x.jpg')
-    expect(l.rel).toBe('preload')
-    expect(l.as).toBe('image')
-    expect(l.href).toBe('https://image.tmdb.org/t/p/w780/x.jpg')
-    expect(l.imageSrcset).toContain('w780/x.jpg 780w')
-    expect(l.imageSrcset).toContain('w1280/x.jpg 1280w')
-    expect(l.imageSizes).toBe('(max-width: 639px) calc(100vw - 32px), 54vw')
-    expect(l.fetchPriority).toBe('high')
-    expect(document.head.contains(l)).toBe(true)
-  })
-
-  it('ikinci çağrı ikinci bir bağlantı eklemez', () => {
-    gorseliOnYukle('/x.jpg')
-    expect(gorseliOnYukle('/y.jpg')).toBeNull()
-    expect(document.head.querySelectorAll('link[data-erken-vitrin]')).toHaveLength(1)
-  })
-})
-
-describe('erken veri — havuz ve useStreamData', () => {
-  beforeEach(() => {
-    vi.useFakeTimers()
-    delete globalThis.__streamtrErken
-    vi.stubEnv('VITE_TMDB_KEY', 'test-anahtar')
-    vi.resetModules()
-  })
-  afterEach(() => {
-    vi.useRealTimers()
-    vi.unstubAllEnvs()
-    delete globalThis.__streamtrErken
-    document.head.querySelectorAll('link[data-erken-vitrin]').forEach(l => l.remove())
-  })
-
+describe('erken veri — havuz', () => {
   it('anahtar yoksa hiçbir istek atmaz', () => {
     const fetcher = vi.fn()
     expect(baslat({ key: '', fetcher })).toBeNull()
     expect(fetcher).not.toHaveBeenCalled()
   })
 
-  it('5 sayfayı ister, havuza koyar ve adayın görselini ön-yükler', async () => {
-    const fetcher = vi.fn((url) => Promise.resolve(yanit(sayfa([url.includes('page=3') ? 9.5 : 7], `p${url.slice(-1)}`))))
-    const havuz = baslat({ key: 'k', fetcher })
+  it('beş sayfayı ister ve havuza koyar; görsel ön yüklemesi yapmaz', async () => {
+    const fetcher = vi.fn(async () => yanit({ results: [] }))
+    const havuz = baslat({ key: KEY, fetcher })
     expect(fetcher).toHaveBeenCalledTimes(5)
     expect(havuz.size).toBe(5)
-    expect(havuz.has(listeUrl('k', 1))).toBe(true)
-    await vi.runAllTimersAsync()
-    const l = document.head.querySelector('link[data-erken-vitrin]')
-    expect(l).toBeTruthy()
-    expect(l.href).toContain('/w780/')
+    await Promise.all(havuz.values())
+    expect(document.head.querySelector('link[rel=preload]')).toBeNull()
   })
 
-  it('useStreamData bekleyen yanıtı kullanır ve o URL için fetch ATMAZ; havuzdan siler', async () => {
-    const { useStreamData } = await import('../hooks/useStreamData.js')
-    const birinci = listeUrl('test-anahtar', 1)
-    const havuz = (globalThis.__streamtrErken = new Map())
-    const erkenYanit = yanit({ results: [{ id: 1, name: 'Erken', vote_average: 8, genre_ids: [] }], total_pages: 5 })
-    havuz.set(birinci, Promise.resolve(erkenYanit))
-    global.fetch = vi.fn().mockResolvedValue(yanit({ results: [{ id: 2, name: 'Ağ', vote_average: 7, genre_ids: [] }], total_pages: 5 }))
+  it('uygulama bekleyen yanıtı alır, aynı URL\'yi yeniden istemez', async () => {
+    const fetcher = vi.fn(async (url) => yanit({ results: [{ id: 1, name: url }] }))
+    const [ilk] = baslat({ key: KEY, fetcher }).keys()
+    vi.stubGlobal('fetch', vi.fn())
+    const json = await tmdbJson(ilk)
+    expect(json.results[0].name).toBe(ilk)
+    expect(fetch).not.toHaveBeenCalled()
+    expect(globalThis.__streamtrErken.has(ilk)).toBe(false)
+  })
 
-    const { result } = renderHook(() => useStreamData())
-    act(() => { result.current.fetchTab('diziler') })
-    await act(async () => { await vi.runAllTimersAsync() })
-
-    const istenen = global.fetch.mock.calls.map(c => c[0])
-    expect(istenen).not.toContain(birinci)
-    expect(istenen.filter(u => u.includes('top_rated'))).toHaveLength(4)
-    expect(havuz.has(birinci)).toBe(false)
-    expect(result.current.data.diziler.some(d => d.title === 'Erken')).toBe(true)
+  it('erken istek düştüyse uygulama aynı URL\'yi kendisi ister', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const [ilk] = baslat({ key: KEY, fetcher: () => Promise.reject(new Error('ağ yok')) }).keys()
+    vi.stubGlobal('fetch', vi.fn(async () => yanit({ results: ['taze'] })))
+    expect((await tmdbJson(ilk)).results).toEqual(['taze'])
   })
 })

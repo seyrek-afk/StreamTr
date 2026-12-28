@@ -31,6 +31,7 @@ function makeQueryBuilder(rows = []) {
 
 let _mockSupabase = null
 let _mockUser = null
+const auth = { getSession: async () => ({ data: { session: { user: _mockUser } } }) }
 
 vi.mock('../lib/supabase.js', () => ({
   getSupabase: async () => _mockSupabase,
@@ -67,6 +68,7 @@ describe('FavoritesContext — Supabase sync yolu', () => {
     }
 
     _mockSupabase = {
+      auth,
       from: vi.fn().mockReturnValue(selectBuilder),
     }
     _mockUser = { id: 'user-abc' }
@@ -87,6 +89,7 @@ describe('FavoritesContext — Supabase sync yolu', () => {
     localStorage.setItem('streamtr-favorites', JSON.stringify([localFav]))
 
     _mockSupabase = {
+      auth,
       from: vi.fn().mockReturnValue({
         select: vi.fn().mockReturnThis(),
         eq:     vi.fn().mockReturnThis(),
@@ -144,6 +147,7 @@ describe('FavoritesContext — setDurum Supabase yolları', () => {
     }
 
     _mockSupabase = {
+      auth,
       from: vi.fn().mockReturnValue(fromBuilder),
     }
     _mockUser = { id: 'user-toggle' }
@@ -240,8 +244,8 @@ describe('FavoritesContext — toSnapshot alanları', () => {
     expect(snap.genres).toEqual(['Bilim Kurgu', 'Gerilim'])
     expect(snap.posterPath).toBe('/poster.jpg')
     expect(snap.imdbScore).toBe(8.1)
-    expect(snap.rottenTomatoesScore).toBe(82)
-    expect(snap.letterboxdScore).toBe(3.9)
+    expect(snap).not.toHaveProperty('rottenTomatoesScore')
+    expect(snap).not.toHaveProperty('letterboxdScore')
     expect(snap.tmdbId).toBe(777)
     expect(snap.mediaType).toBe('movie')
     expect(snap._tmdbId).toBe(777)

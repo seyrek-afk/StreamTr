@@ -1,6 +1,7 @@
 import { useRef, useState, useEffect, useCallback } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import RailCard from './RailCard.jsx'
+import Kart from './Kart.jsx'
+import { scrollBehavior } from '../lib/scroll.js'
 
 // Yatay kaydırmalı editoryal raf.
 //
@@ -8,7 +9,7 @@ import RailCard from './RailCard.jsx'
 // zaten doğal kaydırma vardır, ok koymak ekranı boş yere kalabalıklaştırır.
 // Kenardayken ilgili ok gizlenir: tıklanamaz bir kontrol göstermek yerine hiç
 // göstermemek daha sakin bir arayüz verir.
-export default function RailRow({ title, items, onShowAll, cikanlar }) {
+export default function RailRow({ title, items, onShowAll, cikanlar, turYaz }) {
   const scrollerRef = useRef(null)
   const [atStart, setAtStart] = useState(true)
   const [atEnd,   setAtEnd]   = useState(false)
@@ -38,7 +39,7 @@ export default function RailRow({ title, items, onShowAll, cikanlar }) {
     if (!el) return
     // Görünür genişliğin %80'i kadar kaydır — bir sonraki "sayfa" hissi verirken
     // kullanıcının hangi kartta kaldığını kaybetmemesi için biraz örtüşme bırakır.
-    el.scrollBy({ left: Math.round(el.clientWidth * 0.8) * dir, behavior: 'smooth' })
+    el.scrollBy({ left: Math.round(el.clientWidth * 0.8) * dir, behavior: scrollBehavior() })
   }
 
   if (!items || items.length === 0) return null
@@ -46,7 +47,7 @@ export default function RailRow({ title, items, onShowAll, cikanlar }) {
   return (
     <section className="rail-section">
       <div className="rail-header">
-        <h3 className="rail-heading">{title}</h3>
+        <h2 className="baslik">{title}</h2>
         {onShowAll && (
           <button className="link-btn" onClick={onShowAll}>
             Tümü <ChevronRight size={14} aria-hidden="true" />
@@ -68,9 +69,9 @@ export default function RailRow({ title, items, onShowAll, cikanlar }) {
 
         <div className="rail-scroller" ref={scrollerRef}>
           {items.map((item, i) => (
-            <RailCard
+            <Kart
               key={`${item._mediaType}-${item._tmdbId || item.title}-${i}`}
-              item={item}
+              item={item} raf turYaz={turYaz}
               cikiyor={cikanlar?.has(item.key)}
             />
           ))}

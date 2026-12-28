@@ -166,6 +166,31 @@ describe('AuthContext — Supabase OTP akışı', () => {
     expect(_mockSupabase.auth.signOut).toHaveBeenCalled()
   })
 
+  it.each([
+    ['hata dönerse', () => Promise.resolve({ error: { status: 500, message: 'sunucu' } })],
+    ['istek düşerse', () => Promise.reject(new Error('ağ yok'))],
+  ])('signOut — %s oturum cihazda kalmaz', async (_ad, cikis) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    localStorage.setItem('sb-proje-auth-token', '{}')
+    const oturum = { user: { id: 'u1', email: 'a@b.com' } }
+    Object.assign(_mockSupabase.auth, {
+      storageKey: 'sb-proje-auth-token',
+      signOut: vi.fn(cikis),
+      getSession: vi.fn(async () => ({ data: { session: localStorage.getItem('sb-proje-auth-token') ? oturum : null } })),
+    })
+    const { AuthProvider, useAuth } = await import('../contexts/AuthContext.jsx')
+    const wrapper = ({ children }) => React.createElement(AuthProvider, null, children)
+    const ilk = renderHook(() => useAuth(), { wrapper })
+    await waitFor(() => expect(ilk.result.current.isAuthed).toBe(true))
+    await act(() => ilk.result.current.signOut())
+    expect(ilk.result.current.isAuthed).toBe(false)
+    ilk.unmount()
+
+    const sonra = renderHook(() => useAuth(), { wrapper })
+    await waitFor(() => expect(sonra.result.current.loading).toBe(false))
+    expect(sonra.result.current.isAuthed).toBe(false)
+  })
+
   it('onAuthStateChange oturumla kullanıcıyı set eder', async () => {
     const mockUser = {
       id: 'u2',
@@ -239,6 +264,19 @@ describe('AuthContext — mapUser kenar durumları', () => {
 
     expect(result.current.user).toBeNull()
     expect(result.current.isAuthed).toBe(false)
+  })
+
+  it('oturum sorgusu reddedilirse "bakılıyor"da takılmaz, oturumsuz açılır', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    _mockSupabase.auth.getSession = vi.fn().mockRejectedValue(new Error('depo okunamadı'))
+
+    const { AuthProvider, useAuth } = await import('../contexts/AuthContext.jsx')
+    const wrapper = ({ children }) => React.createElement(AuthProvider, null, children)
+    const { result } = renderHook(() => useAuth(), { wrapper })
+
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.user).toBeNull()
+    vi.restoreAllMocks()
   })
 
   it('given_name/family_name metadata alanları da kabul edilir', async () => {

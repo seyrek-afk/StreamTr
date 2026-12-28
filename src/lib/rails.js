@@ -1,16 +1,13 @@
-// ── Ülke merceğinin editoryal rafları ────────────────────────────────────────
+// ── Ülke cümlesinin editoryal rafları ────────────────────────────────────────
 //
-// Raflar YALNIZCA bir ülke merceği açıkken görünür. Dünya merceğinde top_rated
-// zaten tek eksende sıralı bir listedir; oraya raf koymak yapay durur. Ülke
-// havuzu ise küçük ve heterojendir (TR: ~176 dizi / ~622 film) — küratörlüğe
-// muhtaç olan odur.
+// Raflar YALNIZCA cümlede "ne" ve ülke seçiliyken görünür. Ülke havuzu küçük ve
+// heterojendir (TR: ~176 dizi / ~622 film); küratörlüğe muhtaç olan odur.
 //
 // Bu modül SAF'tır: ağ çağrısı yapmaz, yalnız sorgu tarifi üretir. Böylece raf
 // kriterleri ağ olmadan test edilebilir.
 //
-// gridAction — "Tümü →" bağlantısının ızgaraya uygulayacağı filtre. Rafı ızgarada
-// birebir yeniden üretmeye çalışmaz; en yakın GERÇEK filtreyi uygular. Filtre
-// aktifleşince raflar zaten gizlenir (bkz. App: rafların görünürlük kuralı).
+// `tumu`: rafın "Tümü" düğmesinin cümlede yaptığı değişiklik. Cümlede tam
+// karşılığı olmayan raf (kült klasikler, yerli platformlar) düğme taşımaz.
 
 import { VOTE_MIN } from './discover.js'
 import { countryContentTitle } from '../constants/countries.js'
@@ -71,14 +68,14 @@ export function railsFor(tab, country = 'TR', now = new Date()) {
         mediaType: 'tv',
         params: { 'vote_count.gte': VOTE_MIN, sort_by: 'vote_average.desc' },
         sortByWeighted: true,
-        gridAction: { type: 'sort', value: 'imdb' },
+        tumu: { sirala: 'puan' },
       },
       {
         key: 'bu-ay',
         title: 'Bu Ay Çıkanlar',
         mediaType: 'tv',
         params: { 'first_air_date.gte': daysBefore(now, 60), sort_by: 'popularity.desc' },
-        gridAction: { type: 'sort', value: 'year' },
+        tumu: { sirala: 'yeni' },
       },
       {
         key: 'kult',
@@ -90,7 +87,6 @@ export function railsFor(tab, country = 'TR', now = new Date()) {
           sort_by: 'vote_average.desc',
         },
         sortByWeighted: true,
-        gridAction: { type: 'yearsBefore', value: 2015 },
       },
     ]
 
@@ -106,7 +102,6 @@ export function railsFor(tab, country = 'TR', now = new Date()) {
           with_watch_providers: RAIL_PROVIDERS,
           sort_by: 'popularity.desc',
         },
-        gridAction: { type: 'trOnly' },
       })
     }
     return rails
@@ -120,14 +115,14 @@ export function railsFor(tab, country = 'TR', now = new Date()) {
         mediaType: 'movie',
         params: { 'vote_count.gte': VOTE_MIN, sort_by: 'vote_average.desc' },
         sortByWeighted: true,
-        gridAction: { type: 'sort', value: 'imdb' },
+        tumu: { sirala: 'puan' },
       },
       {
         key: 'yeni-vizyon',
         title: 'Yeni Vizyona Girenler',
         mediaType: 'movie',
         params: { 'primary_release_date.gte': daysBefore(now, 90), sort_by: 'popularity.desc' },
-        gridAction: { type: 'sort', value: 'year' },
+        tumu: { sirala: 'yeni' },
       },
       {
         key: 'kult',
@@ -139,7 +134,6 @@ export function railsFor(tab, country = 'TR', now = new Date()) {
           sort_by: 'vote_average.desc',
         },
         sortByWeighted: true,
-        gridAction: { type: 'yearsBefore', value: 2010 },
       },
       {
         key: 'komedi',
@@ -147,7 +141,7 @@ export function railsFor(tab, country = 'TR', now = new Date()) {
         mediaType: 'movie',
         params: { with_genres: 35, 'vote_count.gte': VOTE_MIN, sort_by: 'vote_average.desc' },
         sortByWeighted: true,
-        gridAction: { type: 'genre', value: 'Komedi' },
+        tumu: { tur: 'komedi' },
       },
     ]
   }

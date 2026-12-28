@@ -9,8 +9,7 @@ async function yukle() {
   vi.resetModules()
   const { FavoritesProvider } = await import('../contexts/FavoritesContext.jsx')
   const DetailOverlay = (await import('../components/DetailOverlay.jsx')).default
-  const ContentCard = (await import('../components/ContentCard.jsx')).default
-  return { FavoritesProvider, DetailOverlay, ContentCard }
+  return { FavoritesProvider, DetailOverlay }
 }
 
 async function overlaySar(item) {
@@ -42,7 +41,7 @@ describe('DetailOverlay — TMDB kimliği çözümleme', () => {
   })
   afterEach(() => { vi.unstubAllEnvs() })
 
-  // REGRESYON: vitrin ("Detaya bak") ve raf kartları _tmdbId/_mediaType taşır.
+  // REGRESYON: kartlar _tmdbId/_mediaType taşır.
   // Overlay yalnız tmdbId/mediaType okuyunca istek atmadan "Detay yüklenemedi" diyordu.
   it('kart biçimindeki öğeyi (_tmdbId/_mediaType) yükler', async () => {
     await overlaySar({ title: 'Yapım', _tmdbId: 42, _mediaType: 'tv' })
@@ -54,7 +53,7 @@ describe('DetailOverlay — TMDB kimliği çözümleme', () => {
   it('mini/arama biçimindeki öğeyi (tmdbId/mediaType) yükler ve eksik alanları TMDB\'den tamamlar', async () => {
     await overlaySar({ title: 'Yapım', tmdbId: 42, mediaType: 'tv' })
     await waitFor(() => expect(screen.getByText('Özet')).toBeTruthy())
-    expect(screen.getByText('Dizi · Dram · 2020 · 45 dk')).toBeTruthy()
+    expect(screen.getByText('Dizi, 2020, 45 dk')).toBeTruthy()
     expect(screen.getByText('Orijinal adı: Yapım (orijinal)')).toBeTruthy()
   })
 
@@ -65,20 +64,16 @@ describe('DetailOverlay — TMDB kimliği çözümleme', () => {
   })
 })
 
-// Vitrin/raf overlay'i ile açılan kart AYNI bölümleri göstermeli. Önce overlay
-// ayrı bir kopyaydı; benzer yapımlar, yönetmen, RT/LB puanı, popülerlik
-// kriterleri ve oyuncu filmografisi eksikti.
-describe('Detay içeriği — kart ve overlay eşitliği', () => {
-  const vitrinOgesi = {
+describe('Ayrıntı içeriği', () => {
+  const yapim = {
     title: 'Yapım', year: '2020', type: 'dizi', genres: ['Dram', 'Suç'],
     imdbScore: 8, rottenTomatoesScore: 91, description: 'Kendi özeti',
-    trendReason: 'Bu hafta çok konuşuldu', socialScore: 70,
-    popularityCriteria: [{ label: 'İzlenme', value: '1M', score: 80, source: 'TMDB' }],
+    trendReason: 'Bu hafta çok konuşuldu',
     _tmdbId: 42, _mediaType: 'tv',
   }
-  const ortakBolumler = [
-    'Kendi özeti', 'Bu hafta çok konuşuldu', 'Popülerlik kriterleri', "Türkiye'de izle",
-    'Benzer yapımlar', 'Benzer Dizi', 'Yönetmen B — diğer yapımları', 'Başka Dizi',
+  const bolumler = [
+    'Kendi özeti', 'Bu hafta çok konuşuldu', "Türkiye'de izle",
+    'Benzer yapımlar', 'Benzer Dizi', 'Yönetmen B: diğer yapımları', 'Başka Dizi',
     'Oyuncular', 'Öne çıkan yorumlar',
   ]
 
@@ -88,31 +83,25 @@ describe('Detay içeriği — kart ve overlay eşitliği', () => {
   })
   afterEach(() => { vi.unstubAllEnvs() })
 
-  it('overlay, açık kartın tüm bölümlerini gösterir', async () => {
-    await overlaySar(vitrinOgesi)
+  it('bütün bölümleri gösterir', async () => {
+    await overlaySar(yapim)
     await waitFor(() => expect(screen.getByText('Başka Dizi')).toBeTruthy())
-    for (const metin of ortakBolumler) expect(screen.getByText(metin)).toBeTruthy()
-    // Overlay'in üst satırı: kartın özetindeki puanlar da burada
-    expect(screen.getByText('RT %91')).toBeTruthy()
-    // Öğenin kendi özeti TMDB'ninkini ezer (kartla tutarlı)
+    for (const metin of bolumler) expect(screen.getByText(metin)).toBeTruthy()
+    expect(screen.getByText('TMDB 8,0')).toBeTruthy()
+    expect(screen.getByText('Dizi, 2020, 45 dk')).toBeTruthy()
+    expect(screen.getByText('Dram, Suç')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/RT %|LB |·/)
+    // Öğenin kendi özeti TMDB'ninkini ezer (kartla tutarlı kalır)
     expect(screen.queryByText('Özet')).toBeNull()
   })
 
-  it('açık kart da aynı bölümleri gösterir', async () => {
-    const { FavoritesProvider, ContentCard } = await yukle()
-    render(<FavoritesProvider><ContentCard item={vitrinOgesi} /></FavoritesProvider>)
-    fireEvent.click(screen.getByRole('button', { name: /^Yapım/ }))
-    await waitFor(() => expect(screen.getByText('Başka Dizi')).toBeTruthy())
-    for (const metin of ortakBolumler) expect(screen.getByText(metin)).toBeTruthy()
-  })
-
-  it('overlay içinde oyuncuya tıklayınca filmografi açılır', async () => {
+  it('oyuncuya tıklayınca filmografi açılır', async () => {
     globalThis.fetch = vi.fn((url) => Promise.resolve({ ok: true, json: () => Promise.resolve(
       url.includes('/person/5/combined_credits')
         ? { cast: [{ id: 500, media_type: 'movie', title: 'Oyuncunun Filmi', poster_path: '/f.jpg' }] }
         : tmdbYaniti(url)
     ) }))
-    await overlaySar(vitrinOgesi)
+    await overlaySar(yapim)
     await waitFor(() => expect(screen.getByText('Oyuncu A')).toBeTruthy())
     fireEvent.click(screen.getByText('Oyuncu A'))
     await waitFor(() => expect(screen.getByText('Oyuncunun Filmi')).toBeTruthy())
@@ -120,7 +109,7 @@ describe('Detay içeriği — kart ve overlay eşitliği', () => {
 
   // Pencere içinden benzer yapıma geçiş ikinci pencere açmaz; Geri ile dönülür.
   it('benzer yapıma tıklamak içeriği değiştirir, Geri önceki yapıma döner', async () => {
-    await overlaySar(vitrinOgesi)
+    await overlaySar(yapim)
     await waitFor(() => expect(screen.getByText('Benzer Dizi')).toBeTruthy())
     fireEvent.click(screen.getByText('Benzer Dizi'))
     await waitFor(() => expect(screen.getByText('Benzer özet')).toBeTruthy())

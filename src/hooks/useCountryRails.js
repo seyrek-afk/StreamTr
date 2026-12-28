@@ -2,22 +2,23 @@ import { useState, useEffect, useMemo } from 'react'
 import { railsFor, RAIL_MIN_ITEMS, railQueryParams, finalizeRailItems, railCacheKey } from '../lib/rails.js'
 import { discoverUrl, sortByWeightedScore, poolMean } from '../lib/discover.js'
 import { tmdbToListCard } from '../lib/cards.js'
+import { useLatinBaslik } from './useLatinBaslik.js'
 
 const TMDB_KEY = import.meta.env.VITE_TMDB_KEY
 
 // Raf başına en fazla kaç kart gösterilsin (discover zaten sayfa başı 20 döndürür).
 const RAIL_MAX_ITEMS = 20
 
-// Raf isteklerinin (gövde okuma dahil) toplam süre sınırı — useStreamData ile
-// aynı 10 sn. Yanıt vermeyen TMDB "Raflar hazırlanıyor…"u sonsuza dek tutmasın.
+// Raf isteklerinin (gövde okuma dahil) toplam süre sınırı.
+// Yanıt vermeyen TMDB rafların altındaki ızgarayı sonsuza dek bekletmesin.
 export const RAIL_TIMEOUT_MS = 10_000
 
-// Modül düzeyi önbellek: "ülke:sekme:animN" → raf dizisi. Mercek/sekme arasında gidip
+// Modül düzeyi önbellek: "ülke:sekme:animN" → raf dizisi. Ülkeler arasında gidip
 // gelirken aynı rafları tekrar tekrar çekmeyi önler (oturum boyunca korunur).
 const railCache = new Map()
 
-// Bir ülke merceğinin editoryal raflarını getirir.
-// country boşsa (Dünya merceği) hiç ağ isteği yapılmaz — orada raf yoktur.
+// Bir ülkenin editoryal raflarını getirir.
+// country boşsa hiç ağ isteği yapılmaz — orada raf yoktur.
 export function useCountryRails(tab, country, { hideAnimation = false } = {}) {
   const [rails, setRails]     = useState([])
   const [loading, setLoading] = useState(false)
@@ -97,5 +98,9 @@ export function useCountryRails(tab, country, { hideAnimation = false } = {}) {
       .filter(r => r.items.length >= RAIL_MIN_ITEMS)
   }, [rails, hideAnimation])
 
-  return { rails: visibleRails, loading }
+  const okunur = useLatinBaslik(useMemo(() => visibleRails.flatMap(r => r.items), [visibleRails]))
+  let sira = 0
+  const okunurRaflar = visibleRails.map(r => ({ ...r, items: okunur.slice(sira, sira += r.items.length) }))
+
+  return { rails: okunurRaflar, loading }
 }

@@ -3,12 +3,9 @@ import { fillFromCache, loadPlatforms, platformKey } from '../lib/platforms.js'
 
 // Verilen kart listesine platform rozetlerini doldurur.
 //
-// NEDEN AYRI BİR KATMAN: platform zenginleştirmesi useStreamData'nın içine
-// gömülüydü ve yalnız sekme veri setleri (data[dk]) üzerinde çalışıyordu.
-// Favoriler localStorage/Supabase'den, öneriler ayrı bir uçtan geliyor —
-// ikisi de o yoldan geçmediği için "Sana Özel" sekmesindeki kartlarda platform
-// rozetleri HİÇ görünmüyordu. Önbellek paylaşıldığı için aynı yapım başka bir
-// sekmede zaten çekildiyse ek istek gitmez.
+// NEDEN AYRI BİR KATMAN: favoriler localStorage/Supabase'den, öneriler ayrı bir
+// uçtan gelir; ikisi de keşif verisinin yolundan geçmez. Önbellek paylaşıldığı
+// için aynı yapım başka bir listede çekildiyse ek istek gitmez.
 export function usePlatforms(items) {
   const [, tetikle] = useState(0)
   const iptalRef = useRef(null)

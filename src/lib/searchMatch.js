@@ -16,6 +16,7 @@
 // ("interstelar" → önce "Interstellar Wars"). Bu yüzden istemcide yeniden sıralanır.
 
 import { countryLabel, isKnownCountry } from '../constants/countries.js'
+import { okunmazBaslik } from './latinBaslik.js'
 
 // Türkçe-duyarsız normalize: aksan, büyük/küçük ve noktalama farkını siler.
 // 'ı' NFD ile ayrışmadığından ayrıca eşlenir; 'ş/ğ/ç/ö/ü' NFD ile çözülür.
@@ -112,7 +113,7 @@ export function mergeSearchResults(trResults = [], enResults = []) {
     }
     const prev = byKey.get(key)
     if (!prev) byKey.set(key, mapped)
-    else if (preferred) byKey.set(key, { ...prev, title: mapped.title })
+    else if (preferred && !okunmazBaslik(mapped.title)) byKey.set(key, { ...prev, title: mapped.title })
   }
 
   enResults.forEach(r => add(r, false))

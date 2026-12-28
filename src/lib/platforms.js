@@ -1,4 +1,9 @@
-import { fetchTrPlatforms } from './tmdb.js'
+import { ALL_PLATFORMS } from '../constants/index.js'
+import { trPlatformlariIste } from './tmdb.js'
+
+const ADLAR = new Map(ALL_PLATFORMS.map(p => [p.id, p.label]))
+
+export const platformAdi = (id) => ADLAR.get(id) ?? id
 
 // Platform (yayın sağlayıcı) önbelleği — "mediaType:id" → string[].
 //
@@ -28,6 +33,22 @@ export function fillFromCache(items) {
   return changed ? next : items
 }
 
+// Yanıt vermeyen tek istek kuyruğu kilitlemesin.
+const SURE_SINIRI_MS = 10_000
+
+async function sureliIste(item, signal) {
+  const ctrl = new AbortController()
+  const dur = () => ctrl.abort()
+  signal?.addEventListener('abort', dur)
+  const sayac = setTimeout(dur, SURE_SINIRI_MS)
+  try {
+    return await trPlatformlariIste(item._mediaType, item._tmdbId, ctrl.signal)
+  } finally {
+    clearTimeout(sayac)
+    signal?.removeEventListener('abort', dur)
+  }
+}
+
 // Önbellekte olmayanları sınırlı eşzamanlılıkla çeker; her kart geldikçe
 // onLoaded(item, platforms) çağrılır (tüketicinin kendi durumunu güncellemesi
 // için). Sıralı beklemek yerine akış hâlinde bildirmek, ilk rozetlerin
@@ -45,8 +66,10 @@ export async function loadPlatforms(items, signal, onLoaded, concurrency = 7) {
       const item = bekleyen[idx++]
       const key = platformKey(item)
       if (providerCache.has(key)) continue   // başka worker çekmiş
-      const platforms = await fetchTrPlatforms(item._mediaType, item._tmdbId, signal)
+      const platforms = await sureliIste(item, signal)
       if (signal?.aborted) return
+      // Alınamadı demek "platformu yok" demek değil: saklanmaz, sonraki tur dener.
+      if (platforms === null) continue
       providerCache.set(key, platforms)
       onLoaded?.(item, platforms)
     }

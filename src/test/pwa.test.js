@@ -15,6 +15,8 @@ describe('PWA — manifest ve ikonlar', () => {
   it('manifest zorunlu alanları taşır', () => {
     expect(manifest.name).toBeTruthy()
     expect(manifest.short_name.length).toBeLessThanOrEqual(12)
+    expect(manifest.name).toBe('VizyonRadar')
+    expect(manifest.short_name).toBe('VizyonRadar')
     expect(manifest.start_url).toBe('/')
     expect(manifest.display).toBe('standalone')
     expect(manifest.lang).toBe('tr')
@@ -46,6 +48,8 @@ describe('PWA — manifest ve ikonlar', () => {
     expect(html).toContain('name="theme-color"')
     expect(html).toContain('rel="apple-touch-icon"')
     expect(html).toContain('viewport-fit=cover')
+    expect(html).toContain('name="apple-mobile-web-app-title" content="VizyonRadar"')
+    expect(html).toContain('<title>VizyonRadar')
     expect(fs.existsSync(pub('apple-touch-icon.png'))).toBe(true)
   })
 

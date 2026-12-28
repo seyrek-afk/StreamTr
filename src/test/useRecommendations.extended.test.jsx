@@ -346,7 +346,7 @@ describe('useRecommendations — tmdbToRecCard dönüşümleri', () => {
     expect(Array.isArray(result.current.recommendations)).toBe(true)
   })
 
-  it('vote_average 0 → imdbScore null, RT/LB null', async () => {
+  it('vote_average 0 → imdbScore null, uydurma puan alanı yok', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -379,8 +379,8 @@ describe('useRecommendations — tmdbToRecCard dönüşümleri', () => {
     const recs = result.current.recommendations
     if (recs.length > 0 && recs[0].title === 'Puansız Film') {
       expect(recs[0].imdbScore).toBeNull()
-      expect(recs[0].rottenTomatoesScore).toBeNull()
-      expect(recs[0].letterboxdScore).toBeNull()
+      expect(recs[0]).not.toHaveProperty('rottenTomatoesScore')
+      expect(recs[0]).not.toHaveProperty('letterboxdScore')
     }
   })
 })

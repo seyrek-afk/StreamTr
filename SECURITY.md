@@ -134,7 +134,10 @@ npm audit fix
 
 ## 8. localStorage Güvenliği
 
-Şu anda yalnızca tema tercihi (`streamtr-theme`) saklanmaktadır:
+Cihazda tercihler (tema, animasyon, dizi/film seçimi), favoriler, zevk profili, günün programı, gösterim günlüğü ve eşitleme
+defterleri (`streamtr-favori-*`) saklanır. Hepsi `streamtr-` önekli, hiçbiri anahtar ya da parola içermez. Çıkışta profil,
+program ve gösterim günlüğü silinir. Henüz buluta yazılamamış işaretler ile taşınan kayıtların anahtar listesi (hesap
+kimliğiyle) bilerek kalır; silinseler işaretleme kaybolurdu. Oturum belirtecini Supabase kütüphanesi saklar.
 
 ```js
 // ✅ Güvenli — sadece tema ID string'i

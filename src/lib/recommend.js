@@ -199,6 +199,32 @@ export function seedProfile(seeds) {
   )
 }
 
+// ── Devam filmleri ─────────────────────────────────────────────────────────────
+// Matrix'i beğenene Matrix Reloaded önermek doğru ama bilgisizdir: ilk sıra asla
+// devam filmi olmaz, ilk 10'a en çok biri girer; ötekiler sonraya kalır.
+const DEVAM_PENCERESI = 10
+
+export function devamlariSeyrelt(cards, devamMi) {
+  if (!cards.some(c => !devamMi(c))) return cards
+  const sonuc = []
+  const bekleyen = []
+  let devamVar = false
+  for (const card of cards) {
+    if (devamMi(card)) bekleyen.push(card)
+    else sonuc.push(card)
+    while (bekleyen.length && sonuc.length > 0 && (sonuc.length >= DEVAM_PENCERESI || !devamVar)) {
+      sonuc.push(bekleyen.shift())
+      devamVar = true
+    }
+  }
+  return sonuc
+}
+
+// "Testere 2", "Rocky III" ve "Yüzüklerin Efendisi: İki Kule" → serinin adı.
+export function seriKoku(title) {
+  return normTitle(String(title || '').split(/[:(]| - /)[0].replace(/\s+(\d+|[ivx]+)\s*$/i, ''))
+}
+
 // Listedeki sıra önemlidir: TMDB ilk sıraya en yakın yapımı koyar.
 const rankDecay = r => 1 / (1 + r / 5)
 

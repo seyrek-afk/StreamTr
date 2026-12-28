@@ -70,13 +70,3 @@ export function discoverUrl(mediaType, { country, page = 1, apiKey, ...extra } =
   if (apiKey) qs.set('api_key', apiKey)
   return `${TMDB_BASE}/discover/${mediaType}?${qs.toString()}`
 }
-
-// Ülke liste sekmesinin (diziler/filmler) ana sorgu parametreleri.
-// Sıralama sunucuda vote_average.desc'tir; nihai sıra istemcide ağırlıklı puanla
-// yeniden kurulur (TMDB ham ortalamaya göre sıralar, Bayesian ağırlık uygulamaz).
-export function listParams() {
-  return {
-    'vote_count.gte': VOTE_MIN,
-    sort_by: 'vote_average.desc',
-  }
-}

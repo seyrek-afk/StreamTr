@@ -1,7 +1,7 @@
-// ── TMDB ham sonuç → StreamTR kart şeması ────────────────────────────────────
-// Bu eşleyiciler useStreamData (ızgara) ve useYerliRails (raflar) tarafından
-// ORTAK kullanılır. Kart şeması tek yerde tanımlı olmalı: ContentCard'ın açtığı
-// tüm zengin bölümler (oyuncular, yorumlar, platformlar) aynı alanlara dayanır,
+// ── TMDB ham sonuç → kart şeması ─────────────────────────────────────────────
+// Bu eşleyiciler keşif, gündem, raflar, öneriler ve AI araması tarafından
+// ORTAK kullanılır. Kart şeması tek yerde tanımlı olmalı: kart ve ayrıntının
+// bölümleri (oyuncular, yorumlar, platformlar) aynı alanlara dayanır,
 // iki ayrı kopya zamanla birbirinden kayar.
 
 import { weightedScore } from './discover.js'
@@ -17,7 +17,6 @@ export const GENRE_MAP = {
   10766: 'Pembe Dizi',       10767: 'Talk Show', 10768: 'Savaş & Politika',
 }
 
-// ── Sayı formatla ────────────────────────────────────────────────────────────
 // Platform rozetinin mürekkebi — markanın renginin parlaklığına göre siyah ya
 // da beyaz. Hepsine beyaz vermek Prime'ın siyanında (#00A8E0) 2.7:1'e düşüyordu;
 // logotip olsa da okunmuyordu. WCAG'ın göreli parlaklık formülü, eşik 0.42
@@ -33,6 +32,7 @@ export function badgeInk(hex) {
   return L > 0.18 ? '#101014' : '#ffffff'
 }
 
+// ── Sayı formatla ────────────────────────────────────────────────────────────
 export function fmtCount(n) {
   if (!n) return '—'
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
@@ -40,14 +40,11 @@ export function fmtCount(n) {
   return String(n)
 }
 
-// ── Skor tahmin yardımcıları ─────────────────────────────────────────────────
-export function estimateRT(avg) {
-  if (!avg) return null
-  return Math.min(99, Math.max(20, Math.round(avg * 9.8 + 1)))
-}
-export function estimateLB(avg) {
-  if (!avg) return null
-  return Number((avg * 0.47 + 0.08).toFixed(2))
+// Türkçe ondalık: 8,5. Puanı olmayan yapımda boş döner.
+export function puanMetni(puan) {
+  const sayi = Number(puan)
+  if (!sayi) return ''
+  return sayi.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 }
 
 // ── Neden trend? → otomatik oluştur ──────────────────────────────────────────
@@ -67,31 +64,25 @@ export function buildTrendReason(item, rank, isMovie, now = Date.now()) {
   else if (rank <= 25) parts.push('Bu hafta yoğun ilgi gören yapım')
 
   if (item.vote_count  > 5_000) parts.push(`${fmtCount(item.vote_count)} oy topladı`)
-  if (item.popularity  > 1_000) parts.push('Sosyal medyada viral')
-  else if (item.popularity > 300) parts.push('Geniş kitlelere ulaştı')
+  if (item.popularity  > 1_000) parts.push("TMDB'de en çok bakılanlardan")
 
-  return parts.slice(0, 3).join(' · ') || `TMDB bu hafta #${rank} trend`
+  return parts.slice(0, 3).join(', ') || `TMDB haftalık trendinde ${rank}. sırada`
 }
+
+// Süzgeç ve seçim yuvarlanmamış puana, ham tür id'sine ve tam tarihe bakar;
+// kartın görünen alanları (imdbScore, genres, year) bunları taşımaz.
+const hamAlanlar = (item, tarih) => ({
+  _voteAvg:     item.vote_average || 0,
+  _voteCount:   item.vote_count || 0,
+  _genreIds:    item.genre_ids || [],
+  _releaseDate: tarih || null,
+})
 
 // ── TMDB trend öğesi → kart ──────────────────────────────────────────────────
 export function tmdbToTrendCard(item, rank) {
   const isMovie = item.media_type === 'movie'
 
-  const rankScore      = Math.max(0, Math.round(100 - (rank - 1) * 1.2))
-  const voteScore      = Math.round((item.vote_average || 0) * 10)
-  const voteCountScore = Math.min(100, Math.round(Math.log10(Math.max(1, item.vote_count || 1)) * 28))
-  const popScore       = Math.min(100, Math.round(Math.log10(Math.max(1, item.popularity || 1)) * 35))
-
-  const socialScore = Math.round(
-    rankScore      * 0.40 +
-    voteScore      * 0.30 +
-    popScore       * 0.20 +
-    voteCountScore * 0.10
-  )
-
   const dateStr   = isMovie ? item.release_date : item.first_air_date
-  const daysOld   = dateStr ? (Date.now() - new Date(dateStr)) / 86_400_000 : 9999
-  const isNew     = daysOld < 60   // son 2 ay
 
   return {
     title:         isMovie ? item.title : item.name,
@@ -99,58 +90,22 @@ export function tmdbToTrendCard(item, rank) {
     type:          isMovie ? 'film' : 'dizi',
     year:          dateStr?.slice(0, 4),
     imdbScore:     item.vote_average ? Number(item.vote_average.toFixed(1)) : null,
-    rottenTomatoesScore: estimateRT(item.vote_average),
-    letterboxdScore: estimateLB(item.vote_average),
     genres:        (item.genre_ids || []).map(id => GENRE_MAP[id]).filter(Boolean),
     platforms:     [],
     posterPath:    item.poster_path,
-    // Vitrin (hero) geniş görsel ister; poster 2:3, backdrop 16:9.
     backdropPath:  item.backdrop_path || null,
     description:   item.overview || '',
     cast:          [],
     reviews:       [],
     duration:      null,
 
-    // trend-specific
-    socialScore,
     trendRank:     rank,
     trendReason:   buildTrendReason(item, rank, isMovie),
-    isNewRelease:  isNew,
     releaseDate:   dateStr,
     _tmdbId:       item.id,
     _mediaType:    item.media_type,
-    _voteCount:     item.vote_count || 0,
+    ...hamAlanlar(item, dateStr),
     _weightedScore: weightedScore(item.vote_average, item.vote_count, item.media_type),
-
-    // Kriterlerin `icon` alanı kaldırıldı: emoji ikonlar arayüzden çıkarıldı
-    // (her OS'ta farklı çizilirler). Kriter satırı artık etiket + değer + skor
-    // ile okunuyor; ikon zaten bilgi taşımıyordu.
-    popularityCriteria: [
-      {
-        label: 'Haftalık Sıra',
-        value: `#${rank}`,
-        source: 'TMDB Haftalık Trend',
-        score: rankScore,
-      },
-      {
-        label: 'Ortalama Puan',
-        value: `${(item.vote_average || 0).toFixed(1)} / 10`,
-        source: 'TMDB Kullanıcı Oyları',
-        score: voteScore,
-      },
-      {
-        label: 'Toplam Oy',
-        value: fmtCount(item.vote_count),
-        source: 'TMDB',
-        score: voteCountScore,
-      },
-      {
-        label: 'Popülerlik Endeksi',
-        value: item.popularity ? item.popularity.toFixed(0) : '—',
-        source: 'TMDB Algoritması',
-        score: popScore,
-      },
-    ],
   }
 }
 
@@ -169,12 +124,9 @@ export function tmdbToListCard(item, mediaType, country = null, poolC = null) {
     type:          isMovie ? 'film' : 'dizi',
     year:          dateStr?.slice(0, 4),
     imdbScore:     voteAvg ? Number(voteAvg.toFixed(1)) : null,
-    rottenTomatoesScore: estimateRT(voteAvg),
-    letterboxdScore: estimateLB(voteAvg),
     genres:        (item.genre_ids || []).map(id => GENRE_MAP[id]).filter(Boolean),
     platforms:     [],
     posterPath:    item.poster_path,
-    // Vitrin (hero) geniş görsel ister; poster 2:3, backdrop 16:9.
     backdropPath:  item.backdrop_path || null,
     description:   item.overview || '',
     cast:          [],
@@ -182,7 +134,7 @@ export function tmdbToListCard(item, mediaType, country = null, poolC = null) {
     duration:      null,
     _tmdbId:        item.id,
     _mediaType:     mediaType,
-    _voteCount:     item.vote_count || 0,
+    ...hamAlanlar(item, dateStr),
     _weightedScore: weightedScore(voteAvg, item.vote_count, mediaType, poolC),
     originCountry:  country || null,
   }

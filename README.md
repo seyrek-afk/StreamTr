@@ -1,57 +1,45 @@
-# StreamTR 🎬
+# VizyonRadar
 
-> Türkiye'deki streaming platformlarının en iyi dizi ve filmlerini keşfet.
+Türkiye'deki platformlarda yayında olan dizi ve filmlerden her gün yeni bir program çıkaran keşif sitesi. Ne istediğini bir
+cümleyle söylersin: "Bu akşam bir dizi istiyorum, beni gersin, Netflix'te olsun."
 
-**Netflix · Amazon Prime Video · Disney+ · Apple TV+**
+Ürün tanımı [`PRODUCT.md`](PRODUCT.md), tasarım kuralları [`DESIGN.md`](DESIGN.md) içindedir.
 
-Powered by **IMDB**, **Rotten Tomatoes** ve sosyal medya trendi verileriyle.
-
-## Özellikler
-
-- 📺 **En İyi Diziler** — IMDB puanına göre sıralı
-- 🎬 **En İyi Filmler** — IMDB + Rotten Tomatoes puanları
-- 🔥 **Sosyal Trend** — Twitter/X, Instagram, TikTok Türkiye gündem analizi
-- 🏷️ **Çoklu Tür Filtresi** — Birden fazla tür seçerek filtreleme
-- 📡 **Platform Filtresi** — Netflix, Prime, Disney+, Apple TV+
-- 🔄 **Gerçek Zamanlı Veri** — Claude AI + web arama ile canlı veri
+Depo, klasör ve paket adı ile cihazdaki kayıt anahtarları eski adı (`streamtr`) taşır; değiştirmek kullanıcıların listelerini
+görünmez kılardı.
 
 ## Kurulum
 
 ```bash
 npm install
-npm run dev
+npm run dev       # http://localhost:3001
+npm test
+npm run build
 ```
 
-Uygulama `http://localhost:3000` adresinde açılır.
+`.env` dosyasında `VITE_TMDB_KEY` gerekir. Giriş ve cihazlar arası listeler için `VITE_SUPABASE_URL` ve
+`VITE_SUPABASE_ANON_KEY` isteğe bağlıdır; bkz. [`supabase/SETUP.md`](supabase/SETUP.md).
 
 ## Yapı
 
 ```
-streamtr/
-├── src/
-│   ├── App.jsx                  # Ana uygulama
-│   ├── main.jsx                 # React entry point
-│   ├── index.css                # Global stiller
-│   ├── components/
-│   │   ├── ContentCard.jsx      # Film/dizi kartı
-│   │   ├── GenreFilter.jsx      # Çoklu tür filtresi
-│   │   ├── PosterImg.jsx        # Poster görüntüsü
-│   │   └── SkeletonGrid.jsx     # Yükleme iskelet ekranı
-│   ├── hooks/
-│   │   └── useStreamData.js     # API veri çekme hook'u
-│   └── constants/
-│       └── index.js             # Sabitler ve prompt'lar
-├── index.html
-├── vite.config.js
-└── package.json
+src/
+├── App.jsx               görünümler, bant rengi, kalıcı tercihler
+├── erken.js              ana paket inmeden ilk istekleri atan betik
+├── components/
+│   ├── bant/             cümle, tepsi, Listem cümlesi
+│   ├── Kesif.jsx         günün programı, raflar, ızgara
+│   ├── Listem.jsx        öneriler ve üç liste
+│   ├── AramaKatmani.jsx  adla ve tarifle arama
+│   └── DetailOverlay.jsx yapım ayrıntısı
+├── hooks/useKesif.js     cümleden veriye
+└── lib/                  cümle tablosu, sorgu, program, his kuralları, bant rengi
 ```
 
-## Teknolojiler
+## Veri
 
-- **React 18** + Vite
-- **Claude Sonnet API** (web_search dahil)
-- **Lucide React** ikonlar
-- **TMDB** poster görselleri
+Yapım bilgileri ve puanlar [TMDB](https://www.themoviedb.org/), platform bilgisi JustWatch kaynaklıdır.
+This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
 
 ## Bakım — Supabase keep-alive
 

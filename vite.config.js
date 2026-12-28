@@ -9,6 +9,8 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.js'],
     css: false,
+    // Testler ağa çıkmaz; sahte anahtar .env olmadan da TMDB yollarını açar.
+    env: { VITE_TMDB_KEY: 'test-anahtari' },
   },
   server: {
     port: 3001,

@@ -1,42 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
-import { LogIn, LogOut, Mail, UserRound, ChevronDown, Check, MonitorSmartphone, Smartphone, Monitor } from 'lucide-react'
+import { LogIn, LogOut, Mail, UserRound, Check } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext.jsx'
 import { useTheme } from '../../contexts/ThemeContext.jsx'
-import { useDevice, FF_LABEL } from '../../contexts/DeviceContext.jsx'
 import AuthModal from './AuthModal.jsx'
-import BrandMark from '../BrandMark.jsx'
 
-// Başlıktaki TEK hesap kontrolü — hem oturum hem görünüm ayarları burada.
+// Hesap menüsü: oturum, renk teması ve animasyon tercihi. Tema ve animasyon
+// cihaz tercihidir; giriş yapmamış ziyaretçiye de açıktır.
 //
-// Önce başlıkta iki ayrı düğme vardı (Hesap + Tema) ve tema kendi modalını
-// açıyordu. Tema, günde bir kez dokunulan bir tercih; kendi başına başlıkta
-// yer tutmayı hak etmiyordu ve modal beş kartlık bir sahne kurmak için
-// ekranı karartıyordu. Artık hesap menüsünün bir bölümü.
-//
-// Menü giriş yapılmamışken de açılır: tema bir hesap ayarı değil, cihaz
-// tercihi — ziyaretçiden esirgemek için sebep yok. Oturumsuz durumda menünün
-// ilk maddesi "Giriş yap" olur, böylece asıl eylem hâlâ en üstte.
-// Görünüm tercihi — tarayıcıların "masaüstü sitesi iste"sinin karşılığı.
-// Otomatik seçeneği algılananı da yazar: karar görünür olsun ki kullanıcı
-// "neden böyle görünüyor" sorusunu kendi yanıtlayabilsin.
-const GORUNUMLER = [
-  { id: 'auto',    label: 'Otomatik', Icon: MonitorSmartphone },
-  { id: 'phone',   label: 'Telefon',  Icon: Smartphone },
-  { id: 'desktop', label: 'Masaüstü', Icon: Monitor },
-]
-
-export default function AccountButton() {
+// Sağlayıcıdan gelen profil fotoğrafı bilinçli olarak gösterilmez: dış kaynaklı
+// görsel yüklenemediğinde bantta kırık resim kalıyordu. Yerine baş harf.
+export default function AccountButton({ animasyon, onAnimasyon, onMenu }) {
   const { user, isAuthed, signOut } = useAuth()
-  const { themeId, setThemeId, themes, designId, setDesignId, designs } = useTheme()
-  const { override, setOverride, detectedFormFactor } = useDevice()
+  const { themeId, setThemeId, themes } = useTheme()
   const [modalOpen, setModalOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const ref = useRef(null)
+  const dugmeRef = useRef(null)
 
   useEffect(() => {
     if (!menuOpen) return
     const onDoc = (e) => { if (ref.current && !ref.current.contains(e.target)) setMenuOpen(false) }
-    const onEsc = (e) => { if (e.key === 'Escape') setMenuOpen(false) }
+    const onEsc = (e) => {
+      if (e.key !== 'Escape') return
+      setMenuOpen(false)
+      dugmeRef.current?.focus({ preventScroll: true })
+    }
     document.addEventListener('pointerdown', onDoc)
     document.addEventListener('keydown', onEsc)
     return () => {
@@ -45,29 +33,27 @@ export default function AccountButton() {
     }
   }, [menuOpen])
 
+  useEffect(() => {
+    if (!menuOpen) return
+    onMenu?.(true)
+    return () => onMenu?.(false)
+  }, [menuOpen, onMenu])
+
   return (
     <div className="acct" ref={ref}>
       <button
-        className="ctl"
+        type="button" className="bant-dugme" ref={dugmeRef}
         onClick={() => setMenuOpen((o) => !o)}
-        aria-haspopup="menu"
         aria-expanded={menuOpen}
-        title={isAuthed ? 'Hesap ve görünüm' : 'Giriş ve görünüm'}
+        aria-label={isAuthed ? `Hesap: ${user.name}` : 'Hesap ve ayarlar'}
       >
-        {/* AVATAR YOK — bilinçli. Sağlayıcıdan gelen profil fotoğrafı denenmişti;
-            başlık rayındaki diğer kontroller ikon + etiket kullanırken oraya
-            konan yuvarlak fotoğraf yabancı bir cisim kalıyor, ayrıca dış
-            kaynaklı görsel yüklenemediğinde kırık resim gösteriyordu. */}
-        <UserRound size={15} style={{ color: 'var(--accent-ink)' }} aria-hidden="true" />
-        <span className="acct-name hide-narrow">{isAuthed ? user.name : 'Hesap'}</span>
-        <ChevronDown
-          size={14} className="dd-chevron" aria-hidden="true"
-          style={{ transform: menuOpen ? 'rotate(180deg)' : 'none' }}
-        />
+        <span className="acct-harf" aria-hidden="true">
+          {isAuthed && user.name ? user.name.trim().charAt(0).toLocaleUpperCase('tr-TR') : <UserRound size={18} />}
+        </span>
       </button>
 
       {menuOpen && (
-        <div role="menu" className="acct-menu">
+        <div className="acct-menu" role="group" aria-label="Hesap ve ayarlar">
           {isAuthed ? (
             <div className="acct-head">
               <p className="acct-head-name">{user.name}</p>
@@ -79,99 +65,55 @@ export default function AccountButton() {
             </div>
           ) : (
             <button
-              role="menuitem"
-              className="acct-item acct-item-primary"
+              type="button" className="acct-item acct-item-primary"
               onClick={() => { setMenuOpen(false); setModalOpen(true) }}
             >
-              <LogIn size={15} aria-hidden="true" /> Giriş yap
+              <LogIn size={16} aria-hidden="true" /> Giriş yap
             </button>
           )}
 
-          {/* Görünüm iki eksen: Tasarım simgenin işçiliğini, Renk temanın
-              paletini seçer. Ayrı tutuldular ki her tasarım her renkte denenebilsin. */}
-          <div className="acct-sec">
-            <p className="acct-sec-title">Tasarım</p>
-            {designs.map(d => {
-              const active = designId === d.id
-              return (
-                <button
-                  key={d.id}
-                  role="menuitemradio"
-                  aria-checked={active}
-                  className={`acct-theme${active ? ' acct-theme-on' : ''}`}
-                  onClick={() => setDesignId(d.id)}
-                >
-                  {/* Önizleme aktif rengin tokenlarıyla çizilir: burada seçilen
-                      şey biçim, renk değil. Menüde oynamaz (still). */}
-                  <BrandMark design={d.id} size={20} still />
-                  <span className="acct-theme-name">{d.label}</span>
-                  {active && <Check size={14} style={{ color: 'var(--accent-ink)' }} aria-hidden="true" />}
-                </button>
-              )
-            })}
+          <div className="acct-sec" role="group" aria-label="Renk">
+            <p className="acct-sec-title" aria-hidden="true">Renk</p>
+            {themes.map(t => (
+              <button
+                key={t.id} type="button" className="acct-item"
+                aria-pressed={themeId === t.id}
+                // Menü seçimde KAPANMAZ: tema denenerek seçilir.
+                onClick={() => setThemeId(t.id)}
+              >
+                {/* Noktalar temanın kendi paletidir: gösterilen şey etkin tema
+                    değil, seçilebilecek başka bir tema. */}
+                <span className="acct-theme-dots" aria-hidden="true">
+                  {t.preview.map((c, i) => <i key={i} style={{ background: c }} />)}
+                </span>
+                <span className="acct-item-ad">{t.label}</span>
+                {themeId === t.id && <Check size={15} aria-hidden="true" />}
+              </button>
+            ))}
           </div>
 
           <div className="acct-sec">
-            <p className="acct-sec-title">Renk</p>
-            {themes.map(t => {
-              const active = themeId === t.id
-              return (
-                <button
-                  key={t.id}
-                  role="menuitemradio"
-                  aria-checked={active}
-                  className={`acct-theme${active ? ' acct-theme-on' : ''}`}
-                  // Menü seçimde KAPANMAZ: tema denenerek seçilir, her denemede
-                  // menüyü yeniden açtırmak seçimi bir işkenceye çevirirdi.
-                  onClick={() => setThemeId(t.id)}
-                >
-                  {/* Noktalar temanın kendi `preview` üçlüsünden gelir, aktif
-                      temanın tokenlarından değil: burada gösterilen şey aktif
-                      tema değil, seçilebilecek başka bir tema. */}
-                  <span className="acct-theme-dots" aria-hidden="true">
-                    {t.preview.map((c, i) => <i key={i} style={{ background: c }} />)}
-                  </span>
-                  <span className="acct-theme-name">{t.label}</span>
-                  {active && <Check size={14} style={{ color: 'var(--accent-ink)' }} aria-hidden="true" />}
-                </button>
-              )
-            })}
-          </div>
-
-          <div className="acct-sec">
-            <p className="acct-sec-title">Görünüm</p>
-            {GORUNUMLER.map(g => {
-              const active = override === g.id
-              return (
-                <button
-                  key={g.id}
-                  role="menuitemradio"
-                  aria-checked={active}
-                  className={`acct-theme${active ? ' acct-theme-on' : ''}`}
-                  onClick={() => setOverride(g.id)}
-                >
-                  <g.Icon size={16} aria-hidden="true" style={{ flexShrink: 0 }} />
-                  <span className="acct-theme-name">
-                    {g.label}
-                    {g.id === 'auto' && <span className="acct-theme-hint"> · {FF_LABEL[detectedFormFactor]}</span>}
-                  </span>
-                  {active && <Check size={14} style={{ color: 'var(--accent-ink)' }} aria-hidden="true" />}
-                </button>
-              )
-            })}
+            <button
+              type="button" className="acct-item" role="switch"
+              aria-checked={animasyon} onClick={() => onAnimasyon(!animasyon)}
+            >
+              <span className="acct-item-ad">Animasyonları göster</span>
+              <span className="anahtar" aria-hidden="true" />
+            </button>
           </div>
 
           {isAuthed && (
             <div className="acct-sec">
-              <button onClick={() => { setMenuOpen(false); signOut() }} role="menuitem" className="acct-item">
-                <LogOut size={15} aria-hidden="true" /> Çıkış yap
+              <button type="button" className="acct-item" onClick={() => { setMenuOpen(false); signOut() }}>
+                <LogOut size={16} aria-hidden="true" /> Çıkış yap
               </button>
             </div>
           )}
         </div>
       )}
 
-      <AuthModal open={modalOpen} onClose={() => setModalOpen(false)} />
+      {/* Hesap değişince form sıfırlanır: önceki kişinin adı ve e-postası kalmasın. */}
+      <AuthModal key={user?.id ?? 'oturumsuz'} open={modalOpen} onClose={() => setModalOpen(false)} />
     </div>
   )
 }

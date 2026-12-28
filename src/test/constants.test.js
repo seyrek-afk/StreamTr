@@ -1,34 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  GENRES, PLATFORMS, THEMES, TABS, POSTER_GRADIENTS, DEFAULT_THEME_ID,
-  LEGACY_THEME_IDS, DESIGNS, DEFAULT_DESIGN_ID,
-} from '../constants/index.js'
-
-describe('GENRES', () => {
-  it('should have exactly 12 genres', () => {
-    expect(GENRES).toHaveLength(12)
-  })
-
-  it('should contain all expected genres', () => {
-    expect(GENRES).toContain('Aksiyon')
-    expect(GENRES).toContain('Dram')
-    expect(GENRES).toContain('Komedi')
-    expect(GENRES).toContain('Bilim Kurgu')
-    expect(GENRES).toContain('Gerilim')
-    expect(GENRES).toContain('Suç')
-    expect(GENRES).toContain('Belgesel')
-    expect(GENRES).toContain('Animasyon')
-    expect(GENRES).toContain('Fantezi')
-    expect(GENRES).toContain('Korku')
-    expect(GENRES).toContain('Romantik')
-    expect(GENRES).toContain('Tarih')
-  })
-
-  it('should not have duplicate genres', () => {
-    const unique = new Set(GENRES)
-    expect(unique.size).toBe(GENRES.length)
-  })
-})
+import { PLATFORMS, THEMES, DEFAULT_THEME_ID, LEGACY_THEME_IDS, POSTER_GRADIENTS } from '../constants/index.js'
 
 describe('PLATFORMS', () => {
   it('should have 6 platforms', () => {
@@ -63,27 +34,12 @@ describe('PLATFORMS', () => {
 })
 
 describe('THEMES', () => {
-  // Tema sözleşmesi — görsel dil v2 ile güncellendi:
-  //   + --accent-ink / --accent-contrast: vurgu rengi metin olarak WCAG AA'yı
-  //     geçmeyebiliyor (Kırmızı temanın vurgusu koyu zeminde AA altında). Metin ve dolgu
-  //     üstü mürekkep artık ayrı tokenlar.
-  //   + --surface / --surface-hover / --border-strong: tüm kontroller tek yüzey
-  //     ve tek kenarlık tokenını paylaşır; her bileşen kendi beyaz-alfasını
-  //     uydurmaz.
-  //   - --logo-grad KALDIRILDI: markanın gradyan metni terk edildi (gradyanın
-  //     koyu ucunda kontrast düşüyordu, tek katı renk hem daha güçlü hem AA).
-  //     Token yalnız o gradyan için vardı; kullanımı bitince token da bitti.
-  //   - --accent2 KALDIRILDI: hiçbir yerde okunmuyordu (ölü token).
-  //   + --brand-from / --brand-to: marka simgesinin gradyan uçları. Gradyan
-  //     metne değil simgeye döndü; --brand-bg / --brand-ink (eski lacivert
-  //     blok) bununla kaldırıldı.
   const REQUIRED_CSS_VARS = [
     '--bg', '--bg-card', '--bg-elevated', '--bg-header',
     '--surface', '--surface-hover',
-    '--accent', '--accent-ink', '--accent-contrast', '--accent-rgb',
+    '--accent', '--accent-ink', '--accent-contrast',
     '--border', '--border-strong', '--text', '--text-muted', '--text-faint',
-    '--tab-active', '--hover-border', '--trend-bar',
-    '--brand-from', '--brand-to',
+    '--hover-border',
   ]
 
   it('should have 5 themes', () => {
@@ -97,7 +53,6 @@ describe('THEMES', () => {
     THEMES.forEach(theme => {
       expect(theme).toHaveProperty('id')
       expect(theme).toHaveProperty('label')
-      expect(theme).toHaveProperty('desc')
       expect(theme).toHaveProperty('preview')
       expect(theme).toHaveProperty('css')
       expect(Array.isArray(theme.preview)).toBe(true)
@@ -146,43 +101,8 @@ describe('THEMES', () => {
     expect(LEGACY_THEME_IDS.netflix).toBe('kirmizi')
   })
 
-  it('default look is Neon Siber + Katmanlı Sinyal', () => {
+  it('varsayılan tema Neon Siber', () => {
     expect(DEFAULT_THEME_ID).toBe('neon')
-    expect(DEFAULT_DESIGN_ID).toBe('katmanli')
-  })
-})
-
-describe('DESIGNS', () => {
-  it('lists the four brand designs in menu order', () => {
-    expect(DESIGNS.map(d => d.label)).toEqual(['Katmanlı Sinyal', 'Sade', 'Mercek', 'Kabartma Metal'])
-  })
-
-  it('DEFAULT_DESIGN_ID exists in DESIGNS', () => {
-    expect(DESIGNS.map(d => d.id)).toContain(DEFAULT_DESIGN_ID)
-  })
-})
-
-describe('TABS', () => {
-  it('should have 4 tabs', () => {
-    expect(TABS).toHaveLength(4)
-  })
-
-  // `emoji` → `icon`: sekme işareti artık lucide ikon anahtarı (bkz. TAB_ICON,
-  // App.jsx). Emoji arayüzden tümüyle çıkarıldı.
-  it('every tab should have id, icon, label', () => {
-    TABS.forEach(tab => {
-      expect(tab).toHaveProperty('id')
-      expect(tab).toHaveProperty('icon')
-      expect(tab).toHaveProperty('label')
-    })
-  })
-
-  it('should contain diziler, filmler, trend, sanaozel tabs', () => {
-    const ids = TABS.map(t => t.id)
-    expect(ids).toContain('diziler')
-    expect(ids).toContain('filmler')
-    expect(ids).toContain('trend')
-    expect(ids).toContain('sanaozel')
   })
 })
 

@@ -1,7 +1,6 @@
 // ── Ülke listesi (TMDB with_origin_country) ──────────────────────────────────
 //
-// "Yerli" merceği aslında ülke=TR demektir; bu liste onu genelleştirir.
-// Türkiye ayrıca mercekte sabit kısayol olarak durur — uygulamanın kimliği bu.
+// "Yerli" aslında ülke=TR demektir; bu liste onu genelleştirir.
 //
 // Bayrak emoji KULLANILMAZ: Windows'ta bayraklar oluşturulamaz ve "TR" gibi iki
 // harflik kutulara düşer. Düz metin ad her platformda aynı görünür.

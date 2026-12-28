@@ -3,7 +3,7 @@
 //
 // Neden tembel: @supabase/supabase-js (auth, postgrest, realtime, storage…)
 // ana paketin yarısından fazlasıydı (~800 KB kaynak, ~150 KB gzip). Statik
-// import edilince ilk boyama ve vitrin görseli (LCP) onu bekliyordu; oysa
+// import edilince ilk boyama ve ilk afişler (LCP) onu bekliyordu; oysa
 // oturum ve favori eşitleme ilk kareden yüz-iki yüz ms sonra gelse de olur.
 // `import()` ile Vite onu ayrı bir parçaya ayırır, ana paket küçülür, parça
 // ilk ihtiyaçta (AuthProvider mount) paralel iner.

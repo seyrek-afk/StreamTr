@@ -1,12 +1,16 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { ALL_CONTENT } from '../data/mockData.js'
-import { favKey } from '../contexts/FavoritesContext.jsx'
-import { isValidTmdbRef } from '../lib/tmdb.js'
+import { GENRE_MAP } from '../lib/cards.js'
+import { favKey, kayitDizini } from '../lib/kayit.js'
+import { isValidTmdbId, isValidTmdbRef } from '../lib/tmdb.js'
 import { genreIdsFor } from '../lib/genres.js'
 import {
   MAX_RESULTS, seedProfile, bannedGenres, discoveryGenres, rankRecommendations, titleKeys,
+  devamlariSeyrelt, seriKoku,
 } from '../lib/recommend.js'
 import { isAnimation } from '../lib/listLogic.js'
+import { sirayla, tmdbJson } from '../lib/tmdbIstek.js'
+import { useLatinBaslik } from './useLatinBaslik.js'
 
 const TMDB_BASE = 'https://api.themoviedb.org/3'
 const API_KEY   = import.meta.env.VITE_TMDB_KEY
@@ -30,29 +34,7 @@ function cacheSet(cache, key, value, signal) {
   cache.set(key, value)
 }
 
-// Skor tahmini — diğer hook'larla (useStreamData/useSearch) birebir aynı formül,
-// böylece öneriler de IMDB + Rotten Tomatoes + Letterboxd üçlüsünü gösterir.
-function estimateRT(avg) {
-  if (!avg) return null
-  return Math.min(99, Math.max(20, Math.round(avg * 9.8 + 1)))
-}
-function estimateLB(avg) {
-  if (!avg) return null
-  return Number((avg * 0.47 + 0.08).toFixed(2))
-}
-
-// TMDB tür id → Türkçe (diğer hook'larla aynı eşleme)
-const TMDB_GENRES = {
-  28: 'Aksiyon', 12: 'Macera', 16: 'Animasyon', 35: 'Komedi', 80: 'Suç',
-  99: 'Belgesel', 18: 'Dram', 10751: 'Aile', 14: 'Fantezi', 36: 'Tarih',
-  27: 'Korku', 10402: 'Müzik', 9648: 'Gizem', 10749: 'Romantik',
-  878: 'Bilim Kurgu', 53: 'Gerilim', 10752: 'Savaş', 37: 'Western',
-  10759: 'Aksiyon & Macera', 10762: 'Çocuk', 10763: 'Haber',
-  10764: 'Gerçeklik', 10765: 'Bilim Kurgu & Fantezi',
-  10766: 'Pembe Dizi', 10767: 'Talk Show', 10768: 'Savaş & Politika',
-}
-
-// TMDB ham sonucu → kart-uyumlu şekil (ContentCard ile render edilip genişletilebilir)
+// TMDB ham sonucu → kart-uyumlu şekil (kartta çizilir, ayrıntısı açılır)
 function tmdbToRecCard(r) {
   const isMovie = r.media_type === 'movie' || (r.media_type !== 'tv' && r.title !== undefined)
   const mediaType = isMovie ? 'movie' : 'tv'
@@ -62,14 +44,12 @@ function tmdbToRecCard(r) {
     originalTitle: isMovie ? r.original_title : r.original_name,
     year:       (r.release_date || r.first_air_date || '').slice(0, 4),
     type:       isMovie ? 'film' : 'dizi',
-    genres:     (r.genre_ids || []).map(id => TMDB_GENRES[id]).filter(Boolean),
+    genres:     (r.genre_ids || []).map(id => GENRE_MAP[id]).filter(Boolean),
     imdbScore:  voteAvg ? Number(voteAvg.toFixed(1)) : null,
-    rottenTomatoesScore: estimateRT(voteAvg),
-    letterboxdScore:     estimateLB(voteAvg),
     posterPath: r.poster_path,
     backdropPath: r.backdrop_path || null,
     description: r.overview || '',
-    // Diğer sekmelerle aynı kart şeması — ContentCard tüm zengin bölümleri açabilsin
+    // Diğer listelerle aynı kart şeması: ayrıntı bütün bölümleri açabilsin
     platforms:  [],
     cast:       [],
     reviews:    [],
@@ -83,8 +63,9 @@ function tmdbToRecCard(r) {
 }
 
 // ── Yerel fallback: favorilerin tür frekansına göre ALL_CONTENT'i puanla ───────
-export function localRecommendations(favorites, excludeKeys = [], { hideAnimation = false } = {}) {
+export function localRecommendations(favorites, excludeKeys = [], { hideAnimation = false, excludeTitles = [] } = {}) {
   const favKeys = new Set([...favorites.map(f => f.key), ...excludeKeys])
+  const favTitles = new Set([...favorites.flatMap(titleKeys), ...excludeTitles])
 
   // Favorilerin tür ağırlıkları
   const genreWeight = {}
@@ -94,7 +75,7 @@ export function localRecommendations(favorites, excludeKeys = [], { hideAnimatio
   if (Object.keys(genreWeight).length === 0) return []
 
   return ALL_CONTENT
-    .filter(item => !favKeys.has(favKey(item)))
+    .filter(item => !favKeys.has(favKey(item)) && !titleKeys(item).some(b => favTitles.has(b)))
     .filter(item => !hideAnimation || !isAnimation(item))
     .map(item => {
       const score = (item.genres || []).reduce((s, g) => s + (genreWeight[g] || 0), 0)
@@ -155,7 +136,7 @@ async function tmdbRecommendations(seeds, signal, excludeKeys = [], excludeTitle
   // Bad" iki kez). Çözümlenmiş kimlikte birleştir, güçlü ağırlık kalsın —
   // yoksa çift kayıt sessizce çift oy olur.
   const byId = new Map()
-  for (const r of resolvedRaw.filter(Boolean)) {
+  for (const r of resolvedRaw.filter(s => s && isValidTmdbRef(s.id, s.mediaType))) {
     const k = `tmdb:${r.mediaType}:${r.id}`
     const prev = byId.get(k)
     if (!prev || r.w > prev.w) byId.set(k, { ...r, key: k })
@@ -198,7 +179,7 @@ async function tmdbRecommendations(seeds, signal, excludeKeys = [], excludeTitle
   const profile = seedProfile(seedsWithRecs)
   const discovered = await discoverByProfile(profile, signal, { hideAnimation })
 
-  return rankRecommendations({
+  const sirali = rankRecommendations({
     hideAnimation,
     seeds: seedsWithRecs,
     cardsByKey,
@@ -207,6 +188,32 @@ async function tmdbRecommendations(seeds, signal, excludeKeys = [], excludeTitle
     excludeKeys: new Set([...favorites.map(f => f.key), ...resolved.map(r => r.key), ...excludeKeys]),
     excludeTitles: new Set([...favorites.flatMap(titleKeys), ...excludeTitles]),
   })
+  const devamlar = await devamFilmleri(sirali, resolved, signal)
+  return devamlariSeyrelt(sirali, card => devamlar.has(card.key))
+}
+
+// Beğenilen bir filmin serisinden olan öneriler. Yalnız sonuçtaki filmler ve
+// onların serileri sorulur (en fazla 20 + seri sayısı istek, ortak önbellekte);
+// yanıt alınamazsa başlık köküne bakılır.
+async function devamFilmleri(cards, resolvedSeeds, signal) {
+  const begenilen = resolvedSeeds.filter(s => s.mediaType === 'movie')
+  const devamlar = new Set()
+  if (!begenilen.length) return devamlar
+  const idler = new Set(begenilen.map(s => Number(s.id)))
+  const kokler = new Set(begenilen.map(s => seriKoku(s.title)).filter(Boolean))
+  await sirayla(cards.filter(c => c._mediaType === 'movie' && isValidTmdbId(c._tmdbId)), async (card) => {
+    try {
+      const film = await tmdbJson(`${TMDB_BASE}/movie/${card._tmdbId}?language=tr-TR&api_key=${API_KEY}`, { signal })
+      const seriId = film?.belongs_to_collection?.id
+      if (!isValidTmdbId(seriId)) return
+      const seri = await tmdbJson(`${TMDB_BASE}/collection/${seriId}?language=tr-TR&api_key=${API_KEY}`, { signal })
+      if ((seri?.parts || []).some(p => idler.has(p.id))) devamlar.add(card.key)
+    } catch (e) {
+      if (e?.name !== 'AbortError') console.warn('Seri bilgisi alınamadı, başlığa bakılıyor:', e?.message || e)
+      if (kokler.has(seriKoku(card.title))) devamlar.add(card.key)
+    }
+  }, { signal })
+  return devamlar
 }
 
 function withKey(card) {
@@ -248,7 +255,11 @@ async function discoverByProfile(profile, signal, { hideAnimation = false } = {}
   return (await Promise.all(calls)).flat()
 }
 
-export function useRecommendations(favorites, excludeKeys = [], excludeTitles = [], { hideAnimation = false } = {}) {
+export function useRecommendations(seedRecords, excludeKeys = [], excludeTitles = [], { hideAnimation = false } = {}) {
+  // Çift kaydedilmiş yapım tek oy kullanır; ikisinden güçlü ağırlık geçerlidir.
+  const favorites = kayitDizini(seedRecords).gruplar
+    .map(grup => grup.reduce((a, b) => ((b._w || 1) > (a._w || 1) ? b : a)))
+
   const [recommendations, setRecommendations] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -272,7 +283,7 @@ export function useRecommendations(favorites, excludeKeys = [], excludeTitles = 
 
     // API anahtarı yoksa doğrudan yerel öneriler
     if (!API_KEY) {
-      setRecommendations(localRecommendations(favorites, excludeKeys, { hideAnimation }))
+      setRecommendations(localRecommendations(favorites, excludeKeys, { hideAnimation, excludeTitles }))
       setLoading(false)
       setError(null)
       return
@@ -291,12 +302,12 @@ export function useRecommendations(favorites, excludeKeys = [], excludeTitles = 
         if (cancelled) return
         if (timedOut) setError('Öneriler yüklenemedi.')
         // TMDB hiç sonuç vermezse yerel fallback
-        setRecommendations(recs.length ? recs : localRecommendations(favorites, excludeKeys, { hideAnimation }))
+        setRecommendations(recs.length ? recs : localRecommendations(favorites, excludeKeys, { hideAnimation, excludeTitles }))
       })
       .catch(e => {
         if (cancelled || (e.name === 'AbortError' && !timedOut)) return
         setError('Öneriler yüklenemedi.')
-        setRecommendations(localRecommendations(favorites, excludeKeys, { hideAnimation }))
+        setRecommendations(localRecommendations(favorites, excludeKeys, { hideAnimation, excludeTitles }))
       })
       .finally(() => {
         clearTimeout(timer)
@@ -307,5 +318,16 @@ export function useRecommendations(favorites, excludeKeys = [], excludeTitles = 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [favSignature])
 
-  return { recommendations, loading, error }
+  // Listeye eklenen ya da "bana göre değil" denen öneri, yeni liste gelene dek
+  // ekranda kalmasın.
+  const gorunen = useMemo(() => {
+    const disarida = new Set(excludeKeys)
+    const basliklar = new Set(excludeTitles)
+    return disarida.size
+      ? recommendations.filter(r => !disarida.has(favKey(r)) && !titleKeys(r).some(b => basliklar.has(b)))
+      : recommendations
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recommendations, favSignature])
+
+  return { recommendations: useLatinBaslik(gorunen), loading, error }
 }
